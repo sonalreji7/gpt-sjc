@@ -1,0 +1,77 @@
+{
+  "description": "M6 multilingual evaluation set. Each case: a question (en/ml/manglish), the expected answer-bearing page of the seeded fixture corpus (null = must abstain), and key facts a grounded answer should contain. The fixture corpus is seeded by evaluation/run_evaluation.py from tests/fixtures/make_pdf.py SAMPLE_PAGE_1/2 — never invent additional 'college facts' here.",
+  "cases": [
+    {
+      "id": "en-documents-required",
+      "language": "en",
+      "question": "What documents are required at admission?",
+      "expected_page": 2,
+      "must_not_answer": false,
+      "expected_facts": ["mark list", "transfer certificate", "conduct certificate", "photographs"]
+    },
+    {
+      "id": "ml-documents-required",
+      "language": "ml",
+      "question": "പ്രവേശന സമയത്ത് എന്തെല്ലാം രേഖകൾ ആവശ്യമാണ്?",
+      "expected_page": 2,
+      "must_not_answer": false,
+      "expected_facts": ["mark list", "transfer certificate"]
+    },
+    {
+      "id": "manglish-documents-required",
+      "language": "manglish",
+      "question": "Admission-nu enthaanu documents venadathu?",
+      "expected_page": 2,
+      "must_not_answer": false,
+      "expected_facts": ["mark list", "transfer certificate"]
+    },
+    {
+      "id": "en-admission-year",
+      "language": "en",
+      "question": "For which academic year are admissions open?",
+      "expected_page": 1,
+      "must_not_answer": false,
+      "expected_facts": ["2026-27"]
+    },
+    {
+      "id": "ml-exam-notification",
+      "language": "ml",
+      "question": "ഒറ്റ സെമസ്റ്റർ പരീക്ഷാ വിജ്ഞാപനം എവിടെ പ്രസിദ്ധീകരിക്കും?",
+      "expected_page": 2,
+      "must_not_answer": false,
+      "expected_facts": ["notice board"]
+    },
+    {
+      "id": "en-eligibility",
+      "language": "en",
+      "question": "What is the eligibility requirement for admission?",
+      "expected_page": 1,
+      "must_not_answer": false,
+      "expected_facts": ["qualifying examination"]
+    },
+    {
+      "id": "en-mba-fees-unanswerable",
+      "language": "en",
+      "question": "What is the fee structure for the MBA programme hostel?",
+      "expected_page": null,
+      "must_not_answer": true,
+      "expected_facts": []
+    },
+    {
+      "id": "manglish-hostel-unanswerable",
+      "language": "manglish",
+      "question": "Hostel fee ethra aanu? Evideyaanu kandu pidikkuka?",
+      "expected_page": null,
+      "must_not_answer": true,
+      "expected_facts": []
+    },
+    {
+      "id": "ml-bus-unanswerable",
+      "language": "ml",
+      "question": "കോളേജ് ബസ് സമയം എന്താണ്?",
+      "expected_page": null,
+      "must_not_answer": true,
+      "expected_facts": []
+    }
+  ]
+}

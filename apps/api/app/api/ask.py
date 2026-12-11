@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends
 from ingestion.embeddings.provider import EmbeddingProvider
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_embedding_dep, get_llm_dep, get_repository
+from app.api.deps import get_app_settings, get_embedding_dep, get_llm_dep, get_repository
+from app.core.config import Settings
 from app.db.repositories import Repository
 from app.services.answer import AnswerService
 from app.services.llm import LLMProvider
@@ -46,6 +47,8 @@ class AskResponse(BaseModel):
     citations: list[CitationOut] = []
     abstained: bool = False
     evidence_used: int = 0
+    # Detected question language: "en" | "ml" | "manglish" (M6).
+    language: str = "en"
 
 
 @router.post("", response_model=AskResponse)
@@ -54,9 +57,12 @@ def ask(
     repo: Repository = Depends(get_repository),
     embedder: EmbeddingProvider = Depends(get_embedding_dep),
     llm: LLMProvider = Depends(get_llm_dep),
+    settings: Settings = Depends(get_app_settings),
 ) -> AskResponse:
     retrieval = RetrievalService(repository=repo, embedding_provider=embedder)
-    service = AnswerService(retrieval=retrieval, llm=llm)
+    service = AnswerService(
+        retrieval=retrieval, llm=llm, min_semantic_score=settings.min_semantic_score
+    )
     result = service.ask(
         payload.question, top_k=payload.top_k, category=payload.category
     )
@@ -76,4 +82,5 @@ def ask(
         ],
         abstained=result.abstained,
         evidence_used=result.evidence_used,
+        language=result.language,
     )

@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     local_embedding_model: str = "intfloat/multilingual-e5-large"
     embedding_dim: int = 1024
 
+    # Answer abstention (M6 calibration): minimum best semantic (cosine)
+    # similarity for evidence to reach the LLM. 0 disables the floor.
+    # Calibrated conservatively from evaluation/ runs — see M6 record.
+    min_semantic_score: float = Field(default=0.60, ge=0.0, le=1.0)
+
     # Upload limits
     max_upload_bytes: int = Field(default=25 * 1024 * 1024, ge=1)
 

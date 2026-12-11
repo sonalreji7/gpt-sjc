@@ -66,7 +66,13 @@ def client(repo: InMemoryRepository, storage: MemoryStorage) -> TestClient:
 
     app.dependency_overrides[deps.get_llm_dep] = lambda: FakeLLMProvider()
     app.dependency_overrides[deps.get_llm_provider] = lambda: FakeLLMProvider()
+    # min_semantic_score=0: FakeEmbeddingProvider scores are non-semantic
+    # (~0), so the calibrated production floor (0.60) must not apply here.
+    # Floor behaviour itself is unit-tested directly in test_multilingual.py.
     app.dependency_overrides[deps.get_app_settings] = lambda: Settings(
-        app_env="local", embedding_provider="fake", storage_backend="memory"
+        app_env="local",
+        embedding_provider="fake",
+        storage_backend="memory",
+        min_semantic_score=0.0,
     )
     return TestClient(app)

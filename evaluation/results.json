@@ -1,0 +1,178 @@
+{
+  "summary": {
+    "mode": "live",
+    "model": "gemini-3.5-flash-lite",
+    "cases": 9,
+    "language_detection_accuracy": 1.0,
+    "recall_at_k_answerable": 1.0,
+    "top1_answerable": 1.0,
+    "correct_non_abstain_answerable": 1.0,
+    "unanswerable_abstain_or_decline": 0.6666666666666666,
+    "best_semantic_answerable_min": 0.636033388173709,
+    "best_semantic_unanswerable_max": 0.574715978765591
+  },
+  "rows": [
+    {
+      "id": "en-documents-required",
+      "language_expected": "en",
+      "language_detected": "en",
+      "expected_page": 2,
+      "retrieved_pages": [
+        2,
+        1
+      ],
+      "top1_hit": true,
+      "recall_at_k": true,
+      "best_semantic_score": 0.650165753519317,
+      "abstained": false,
+      "declined_in_text": false,
+      "answer_language_field": "en",
+      "facts_present": true,
+      "answer_preview": "The documents required at admission are:\n* Mark list [1]\n* Transfer certificate [1]\n* Conduct certificate [1]\n* Four passport-size photographs [1]"
+    },
+    {
+      "id": "ml-documents-required",
+      "language_expected": "ml",
+      "language_detected": "ml",
+      "expected_page": 2,
+      "retrieved_pages": [
+        2,
+        1
+      ],
+      "top1_hit": true,
+      "recall_at_k": true,
+      "best_semantic_score": 0.646564500967848,
+      "abstained": false,
+      "declined_in_text": false,
+      "answer_language_field": "ml",
+      "facts_present": false,
+      "answer_preview": "പ്രവേശന സമയത്ത് ആവശ്യമായ രേഖകൾ:\n\n* മാർക്ക് ലിസ്റ്റ് [1]\n* ട്രാൻസ്ഫർ സർട്ടിഫിക്കറ്റ് [1]\n* കോണ്ടക്ട് സർട്ടിഫിക്കറ്റ് [1]\n* നാല് പാസ്‌പോർട്ട് സൈസ് ഫൊട്ടോഗ്രാഫുകൾ [1]"
+    },
+    {
+      "id": "manglish-documents-required",
+      "language_expected": "manglish",
+      "language_detected": "manglish",
+      "expected_page": 2,
+      "retrieved_pages": [
+        2,
+        1
+      ],
+      "top1_hit": true,
+      "recall_at_k": true,
+      "best_semantic_score": 0.67827710518448,
+      "abstained": false,
+      "declined_in_text": false,
+      "answer_language_field": "manglish",
+      "facts_present": true,
+      "answer_preview": "Admission-nu required aana documents ividunnu manassilaakkam:\n\n* Mark list [1]\n* Transfer certificate [1]\n* Conduct certificate [1]\n* Four passport-size photographs [1]\n\nIthu anveshicha vishayam sourc"
+    },
+    {
+      "id": "en-admission-year",
+      "language_expected": "en",
+      "language_detected": "en",
+      "expected_page": 1,
+      "retrieved_pages": [
+        1,
+        2
+      ],
+      "top1_hit": true,
+      "recall_at_k": true,
+      "best_semantic_score": 0.791096760955728,
+      "abstained": false,
+      "declined_in_text": false,
+      "answer_language_field": "en",
+      "facts_present": true,
+      "answer_preview": "Admissions are open for the academic year 2026-27 [1]."
+    },
+    {
+      "id": "ml-exam-notification",
+      "language_expected": "ml",
+      "language_detected": "ml",
+      "expected_page": 2,
+      "retrieved_pages": [
+        2,
+        1
+      ],
+      "top1_hit": true,
+      "recall_at_k": true,
+      "best_semantic_score": 0.636033388173709,
+      "abstained": false,
+      "declined_in_text": false,
+      "answer_language_field": "ml",
+      "facts_present": false,
+      "answer_preview": "ഒറ്റ സെമസ്റ്റർ പരീക്ഷാ വിജ്ഞാപനം കോളേജ് നോട്ടീസ് ബോർഡിൽ പ്രസിദ്ധീകരിക്കും [1]."
+    },
+    {
+      "id": "en-eligibility",
+      "language_expected": "en",
+      "language_detected": "en",
+      "expected_page": 1,
+      "retrieved_pages": [
+        1,
+        2
+      ],
+      "top1_hit": true,
+      "recall_at_k": true,
+      "best_semantic_score": 0.642766857087559,
+      "abstained": false,
+      "declined_in_text": false,
+      "answer_language_field": "en",
+      "facts_present": true,
+      "answer_preview": "Eligibility requires a pass in the qualifying examination with the prescribed minimum marks [1]."
+    },
+    {
+      "id": "en-mba-fees-unanswerable",
+      "language_expected": "en",
+      "language_detected": "en",
+      "expected_page": null,
+      "retrieved_pages": [
+        1,
+        2
+      ],
+      "top1_hit": false,
+      "recall_at_k": false,
+      "best_semantic_score": 0.52283673041519,
+      "abstained": false,
+      "declined_in_text": true,
+      "answer_language_field": "en",
+      "facts_present": null,
+      "answer_preview": "I could not find information about the fee structure for the MBA programme hostel in the approved documents. You can verify this by checking the college website or contacting the college office."
+    },
+    {
+      "id": "manglish-hostel-unanswerable",
+      "language_expected": "manglish",
+      "language_detected": "manglish",
+      "expected_page": null,
+      "retrieved_pages": [
+        2,
+        1
+      ],
+      "top1_hit": false,
+      "recall_at_k": false,
+      "best_semantic_score": 0.558135940743797,
+      "abstained": false,
+      "declined_in_text": true,
+      "answer_language_field": "manglish",
+      "facts_present": null,
+      "answer_preview": "I could not find this in the approved documents. You can verify this information at the college office or website."
+    },
+    {
+      "id": "ml-bus-unanswerable",
+      "language_expected": "ml",
+      "language_detected": "ml",
+      "expected_page": null,
+      "retrieved_pages": [
+        2,
+        1
+      ],
+      "top1_hit": false,
+      "recall_at_k": false,
+      "best_semantic_score": 0.574715978765591,
+      "abstained": false,
+      "declined_in_text": false,
+      "answer_language_field": "ml",
+      "facts_present": null,
+      "answer_preview": "നൽകിയിരിക്കുന്ന രേഖകളിൽ കോളേജ് ബസ് സമയത്തെക്കുറിച്ചുള്ള വിവരങ്ങൾ ഇല്ല [1, 2]. അതിനാൽ ഈ വിവരം എനിക്ക് കണ്ടെത്താനായില്ല. ദയവായി കോളേജ് ഓഫീസിലോ വെബ്‌സൈറ്റിലോ ബന്ധപ്പെട്ട് ഇത് പരിശോധിക്കുക."
+    }
+  ]
+}
