@@ -1,0 +1,63 @@
+"""Test wiring: in-memory repository/storage, unlimited test settings."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+# The `ingestion` package lives at the repo root; pytest must see both
+# apps/api (for `app`) and the repo root (for `ingestion`).
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+for _p in (str(_REPO_ROOT), str(Path(__file__).resolve().parents[1])):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from fastapi.testclient import TestClient
+
+from app.core.config import Settings
+from app.db.repositories import InMemoryRepository
+from app.main import create_app
+from app.services.storage import MemoryStorage
+
+
+@pytest.fixture()
+def settings() -> Settings:
+    return Settings(
+        app_env="local",
+        embedding_provider="fake",
+        storage_backend="memory",
+        admin_api_token="",  # local mode: admin routes open for tests
+        max_upload_bytes=25 * 1024 * 1024,
+    )
+
+
+@pytest.fixture()
+def repo() -> InMemoryRepository:
+    return InMemoryRepository()
+
+
+@pytest.fixture()
+def storage() -> MemoryStorage:
+    return MemoryStorage()
+
+
+@pytest.fixture()
+def client(repo: InMemoryRepository, storage: MemoryStorage) -> TestClient:
+    app = create_app()
+
+    async def _repo_override():
+        return repo
+
+    async def _storage_override():
+        return storage
+
+    from app.api import deps
+
+    app.dependency_overrides[deps.get_repository] = _repo_override
+    app.dependency_overrides[deps.get_storage_dep] = _storage_override
+    app.dependency_overrides[deps.get_storage] = _storage_override
+    app.dependency_overrides[deps.get_app_settings] = lambda: Settings(
+        app_env="local", embedding_provider="fake", storage_backend="memory"
+    )
+    return TestClient(app)

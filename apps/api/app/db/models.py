@@ -1,0 +1,99 @@
+"""Domain models for documents, chunks, audit records, and ingestion jobs.
+
+These mirror ``database/migrations/001_initial_schema.sql``. Field names are
+snake_case to match the schema, so rows can move between the database and
+these models without translation layers.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class DocumentStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    ARCHIVED = "archived"
+
+
+class SourceType(StrEnum):
+    CRAWL = "crawl"
+    UPLOAD = "upload"
+    ADMIN = "admin"
+
+
+class JobType(StrEnum):
+    CRAWL = "crawl"
+    PDF_PARSE = "pdf_parse"
+    EMBED = "embed"
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+class _Base(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+
+class Document(_Base):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    title: str
+    source_url: str | None = None
+    file_path: str | None = None
+    source_type: SourceType
+    category: str | None = None
+    published_at: datetime | None = None
+    ingested_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    status: DocumentStatus = DocumentStatus.PENDING
+    content_hash: str | None = None
+    ingested_by: uuid.UUID | None = None
+    reviewed_by: uuid.UUID | None = None
+    reviewed_at: datetime | None = None
+    version: int = 1
+    is_current: bool = True
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class DocumentContent(_Base):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    document_id: uuid.UUID
+    page_number: int | None = None
+    section_title: str | None = None
+    content: str
+    chunk_index: int
+    embedding: list[float] | None = None
+    chunk_size: int | None = None
+    chunk_overlap: int | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class AuditLog(_Base):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    actor_id: uuid.UUID | None = None
+    action: str
+    document_id: uuid.UUID | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class IngestionJob(_Base):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    job_type: JobType
+    status: JobStatus = JobStatus.QUEUED
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    error_message: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

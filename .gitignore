@@ -1,38 +1,44 @@
 # Dependencies
 node_modules/
-/home/omarchy/Developer/GPT-sjc/.package-lock.json
-.env*
-*.env.local
-*.env.*.local
+.next/
+package-lock.json
+
+# Environment (never commit secrets; .env.example is the exception)
+.env
+.env.local
+.env.*.local
+!.env.example
 
 # Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-venv/
-.env
-venv7/
-.env7
+*.py[cod]
 .venv/
-direnv/
+venv/
 .Python
+
+# TypeScript / build output
+dist/
+build/
+*.tsbuildinfo
 
 # IDE / Editor
 .vscode/
 .idea/
 *.swp
 *.swo
-*.log
 
 # OS
 .DS_Store
-Linux/
+Thumbs.db
 
-# Supabase
-.functions/
+# Supabase local tooling
 .supabase/
+.functions/
 
-# Production
-dist/
-build/
+# Logs
+*.log
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/

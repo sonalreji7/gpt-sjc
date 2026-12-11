@@ -93,15 +93,15 @@
 
 ## Directory Structure (intended, create as needed)
 ```
-devagiri-one/
+gpt-sjc/
 ├── apps/
 │   ├── web/      ← Next.js application
 │   └── api/      ← FastAPI application
 ├── ingestion/
-│   ├── crawler/              ← Website crawling
+│   ├── crawler/              ← Website crawling (M9)
 │   ├── parsers/              ← Document parsing
 │   ├── chunking/             ← Content chunking
-│   ├── embeddings/           ← Embedding generation
+│   ├── embeddings/           ← Embedding generation (interface in M3, real model in M4)
 │   └── workers/              ← Background ingestion workers
 ├── database/
 │   ├── migrations/           ← Supabase PostgreSQL migrations
@@ -121,7 +121,9 @@ devagiri-one/
 ```
 
 ## Current Milestone
-Check CLAUDE.md or the project root for the currently active milestone. Work must not begin on subsequent milestones until the current milestone has been completed, tested, and explicitly approved.
+See `milestones/` — each milestone file records its status, acceptance
+criteria, and known limitations. Work on a subsequent milestone starts only
+after the current one is complete, tested, and reviewed.
 
 ---
 

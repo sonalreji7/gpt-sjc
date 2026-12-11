@@ -86,10 +86,14 @@
   - Enables cross-lingual retrieval for RAG
   - Must integrate with pgvector for similarity search
 - **Candidates under evaluation**:
-  - `multilingual-e5-large` (OpenAI): Good performance, cost per token
+  - `intfloat/multilingual-e5-large` (Microsoft Research, open weights, 1024 dims):
+    strong multilingual/M Malayalam coverage, self-host or via API; MIT-licensed code
   - `LaBSE`: Supports 100+ languages, older architecture
-  - Multilingual Gemini embedding (if available): Tight integration
+  - Gemini `gemini-embedding-001` (1024 dims via truncation): tight integration
   - Custom model fine-tuned for Malayalam: Best quality, highest development cost
+- **Status update (M3)**: embedding generation is behind an interface with an
+  offline deterministic stub for tests; the real model is selected and
+  validated in M4 against the 1024-dim column in migration 001.
 - **Verification needed**:
   - Select one model and test retrieval accuracy with college document samples
   - Test cross-lingual search (English query → Malayalam document matches and vice versa)
@@ -208,20 +212,21 @@ The application must be designed so LLM and embedding providers can be swapped w
 - Future: swap to Gemini embeddings or custom model without changing retrieval code
 
 ### Configuration via Environment Variables
+See the repository-root `.env.example` (the executable source of truth).
+Summary:
 ```bash
 # LLM provider
 AI_PROVIDER=gemini
-GEMINI_API_KEY=sk-...
-OPENAI_API_KEY=sk-...  # for fallback
+GEMINI_API_KEY=...            # for fallback/other providers later
 
-# Embedding provider  
-EMBEDDING_PROVIDER=openai-e5
-OPENAI_EMBEDDING_KEY=sk-...
+# Embedding provider
+EMBEDDING_PROVIDER=fake       # fake (tests) | gemini | local (M4)
+EMBEDDING_DIM=1024
 
-# Supabase
+# Supabase (service-role key is server-side ONLY)
 SUPABASE_URL=...
 SUPABASE_ANON_KEY=...
-SUPABASE_SERVICE_ROLE_KEY=...  # Never in frontend!
+SUPABASE_SERVICE_ROLE_KEY=...
 ```
 
 ## Decision Status

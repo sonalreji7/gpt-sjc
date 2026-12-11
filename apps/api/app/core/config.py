@@ -1,0 +1,70 @@
+"""Application settings.
+
+All configuration comes from environment variables (see the repository-root
+``.env.example``). Secrets are never hardcoded and never shipped to the
+frontend: ``SUPABASE_SERVICE_ROLE_KEY`` and API keys live server-side only.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+EmbeddingProvider = Literal["fake", "gemini", "local"]
+StorageBackend = Literal["memory", "supabase"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Runtime
+    app_env: Literal["local", "production"] = "local"
+    log_level: str = "INFO"
+
+    # Supabase (empty in local dev => in-memory repository is used)
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+
+    # Storage
+    storage_backend: StorageBackend = "memory"
+
+    # Administrator auth — interim bearer-token seam. Real Supabase Auth
+    # enforcement arrives with the admin dashboard (M8) and is hardened
+    # in M11. When unset in production, admin endpoints return 503.
+    admin_api_token: str = ""
+
+    # LLM provider (initial: Gemini; provider-abstracted, used from M5)
+    ai_provider: str = "gemini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+
+    # Embeddings (real model selected/validated in M4)
+    embedding_provider: EmbeddingProvider = "fake"
+    gemini_embedding_model: str = "gemini-embedding-001"
+    local_embedding_model: str = "intfloat/multilingual-e5-large"
+    embedding_dim: int = 1024
+
+    # Upload limits
+    max_upload_bytes: int = Field(default=25 * 1024 * 1024, ge=1)
+
+    # CORS (comma-separated origins)
+    cors_origins: str = "http://localhost:3000"
+
+    @property
+    def supabase_configured(self) -> bool:
+        return bool(self.supabase_url and self.supabase_service_role_key)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,18 @@
+-- GPT-Sjc seed / maintenance SQL (run manually in the Supabase SQL editor).
+--
+-- This file is NOT a migration: it tunes the pgvector index for production
+-- document volumes. Flat exact search is fine for a small exhibition corpus;
+-- switch to one of the lanes below when chunks reach tens of thousands.
+--
+-- Lane A — HNSW (recommended default; good recall/latency trade-off):
+--   create index document_contents_embedding_hnsw_idx
+--       on public.document_contents using hnsw (embedding vector_cosine_ops);
+--
+-- Lane B — IVF (faster to build, needs representative training rows):
+--   create index document_contents_embedding_ivf_idx
+--       on public.document_contents using ivf (embedding vector_cosine_ops)
+--       with (lists = 100);
+--
+-- Rebuild after bulk ingestion: reindex the chosen index.
+--   reindex index concurrently document_contents_embedding_hnsw_idx;
+select 1;
