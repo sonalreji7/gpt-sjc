@@ -245,6 +245,53 @@ a {
   color: var(--foreground);
 }
 
+.cite-section,
+.cite-date {
+  font-style: italic;
+}
+
+.cite-category {
+  color: var(--muted);
+}
+
+.live-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-bottom: 8px;
+  margin-right: 6px;
+}
+
+.live-ok {
+  color: var(--abstain-fg);
+  background: var(--abstain-bg);
+}
+
+.live-changed {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.live-unavailable {
+  color: var(--muted);
+  border: 1px dashed var(--border);
+}
+
+.live-general {
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+@media (prefers-color-scheme: dark) {
+  .live-changed {
+    background: #450a0a;
+    color: #fca5a5;
+  }
+}
+
 .error-banner {
   background: var(--abstain-bg);
   color: var(--abstain-fg);
@@ -459,6 +506,16 @@ a {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.version-list h4 {
+  font-size: 0.95rem;
 }
 
 .chip-danger {

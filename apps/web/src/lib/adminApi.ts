@@ -21,13 +21,29 @@ export interface AdminDocument {
   content_hash: string | null;
   version: number;
   is_current: boolean;
-  reviewed_at?: string | null;
+  supersedes_id: string | null;
+  superseded_by_id: string | null;
+  department: string | null;
+  last_checked_at: string | null;
+  last_verified_at: string | null;
+  last_modified_at: string | null;
+}
+
+export type ReviewAction = "approve" | "reject" | "archive" | "supersede";
+
+export interface ReviewMetadata {
+  title?: string;
+  category?: string | null;
+  department?: string | null;
+  source_url?: string | null;
+  published_at?: string | null;
 }
 
 export interface AdminChunk {
   chunk_index: number;
   page_number: number | null;
   section_title: string | null;
+  section_path: string | null;
   content: string;
   has_embedding: boolean;
 }
@@ -110,13 +126,46 @@ export async function uploadDocument(
 export async function reviewDocument(
   token: string,
   documentId: string,
-  action: "approve" | "reject" | "archive",
+  action: ReviewAction,
   category?: string,
+  metadata?: ReviewMetadata & { supersedesId?: string | null },
 ): Promise<AdminDocument> {
+  const body: Record<string, unknown> = {
+    action,
+    category: metadata?.category ?? category ?? null,
+  };
+  if (metadata?.title !== undefined) body.title = metadata.title;
+  if (metadata?.department !== undefined) body.department = metadata.department;
+  if (metadata?.source_url !== undefined) body.source_url = metadata.source_url;
+  if (metadata?.published_at !== undefined) body.published_at = metadata.published_at;
+  if (metadata?.supersedesId !== undefined) body.supersedes_id = metadata.supersedesId;
   const res = await fetch(`${API_BASE}/api/documents/${documentId}/review`, {
     method: "POST",
     headers: { ...authHeaders(token), "Content-Type": "application/json" },
-    body: JSON.stringify({ action, category: category ?? null }),
+    body: JSON.stringify(body),
+  });
+  await expectOk(res);
+  return (await res.json()) as AdminDocument;
+}
+
+export async function listVersions(
+  token: string,
+  documentId: string,
+): Promise<AdminDocument[]> {
+  const res = await fetch(`${API_BASE}/api/documents/${documentId}/versions`, {
+    headers: authHeaders(token),
+  });
+  await expectOk(res);
+  return (await res.json()) as AdminDocument[];
+}
+
+export async function retryDocument(
+  token: string,
+  documentId: string,
+): Promise<AdminDocument> {
+  const res = await fetch(`${API_BASE}/api/documents/${documentId}/retry`, {
+    method: "POST",
+    headers: authHeaders(token),
   });
   await expectOk(res);
   return (await res.json()) as AdminDocument;

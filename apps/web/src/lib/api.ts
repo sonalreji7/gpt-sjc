@@ -14,7 +14,17 @@ export interface Citation {
   file_path: string | null;
   category: string | null;
   page_number: number | null;
+  section_title: string | null;
+  section_path: string | null;
+  published_at: string | null;
+  last_verified_at: string | null;
 }
+
+export type LiveCheckStatus =
+  | "verified_unchanged"
+  | "changed"
+  | "unavailable"
+  | null;
 
 export type DetectedLanguage = "en" | "ml" | "manglish";
 
@@ -24,6 +34,10 @@ export interface AskResponse {
   abstained: boolean;
   evidence_used: number;
   language: DetectedLanguage;
+  query_category: string | null;
+  requires_live_check: boolean;
+  live_check_status: LiveCheckStatus;
+  is_general_knowledge: boolean;
 }
 
 const API_BASE =

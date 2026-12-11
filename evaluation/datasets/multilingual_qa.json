@@ -1,76 +1,942 @@
 {
-  "description": "M6 multilingual evaluation set. Each case: a question (en/ml/manglish), the expected answer-bearing page of the seeded fixture corpus (null = must abstain), and key facts a grounded answer should contain. The fixture corpus is seeded by evaluation/run_evaluation.py from tests/fixtures/make_pdf.py SAMPLE_PAGE_1/2 — never invent additional 'college facts' here.",
+  "description": "Comprehensive evaluation set. NEVER invent college facts. Answerable cases expected_facts are taken ONLY from the clearly-synthetic fixture corpus in evaluation/datasets/synthetic_corpus.json (fictional 'Example College Baumster', example.invalid URLs). Unanswerable cases expect abstention / 'no evidence'. Categories mirror app/services/query_classification.py CATEGORIES plus 'general' for facilities/general-info documents.",
   "cases": [
     {
-      "id": "en-documents-required",
-      "language": "en",
-      "question": "What documents are required at admission?",
-      "expected_page": 2,
-      "must_not_answer": false,
-      "expected_facts": ["mark list", "transfer certificate", "conduct certificate", "photographs"]
-    },
-    {
-      "id": "ml-documents-required",
-      "language": "ml",
-      "question": "പ്രവേശന സമയത്ത് എന്തെല്ലാം രേഖകൾ ആവശ്യമാണ്?",
-      "expected_page": 2,
-      "must_not_answer": false,
-      "expected_facts": ["mark list", "transfer certificate"]
-    },
-    {
-      "id": "manglish-documents-required",
-      "language": "manglish",
-      "question": "Admission-nu enthaanu documents venadathu?",
-      "expected_page": 2,
-      "must_not_answer": false,
-      "expected_facts": ["mark list", "transfer certificate"]
-    },
-    {
       "id": "en-admission-year",
+      "topic": "admissions",
       "language": "en",
       "question": "For which academic year are admissions open?",
+      "expected_category": "admissions",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
       "expected_page": 1,
+      "expected_section": null,
+      "expected_source_url": null,
       "must_not_answer": false,
-      "expected_facts": ["2026-27"]
-    },
-    {
-      "id": "ml-exam-notification",
-      "language": "ml",
-      "question": "ഒറ്റ സെമസ്റ്റർ പരീക്ഷാ വിജ്ഞാപനം എവിടെ പ്രസിദ്ധീകരിക്കും?",
-      "expected_page": 2,
-      "must_not_answer": false,
-      "expected_facts": ["notice board"]
+      "notes": "Retained original case. Fixture p1.",
+      "expected_facts": [
+        "2026-27",
+        "online application"
+      ]
     },
     {
       "id": "en-eligibility",
+      "topic": "admissions",
       "language": "en",
       "question": "What is the eligibility requirement for admission?",
+      "expected_category": "admissions",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
       "expected_page": 1,
+      "expected_section": null,
+      "expected_source_url": null,
       "must_not_answer": false,
-      "expected_facts": ["qualifying examination"]
+      "notes": "Retained original case. Fixture p1.",
+      "expected_facts": [
+        "qualifying examination",
+        "minimum marks"
+      ]
+    },
+    {
+      "id": "en-documents-required",
+      "topic": "admissions",
+      "language": "en",
+      "question": "What documents are required at admission?",
+      "expected_category": "admissions",
+      "expected_page": 2,
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Retained original case. Fixture p2.",
+      "expected_facts": [
+        "mark list",
+        "transfer certificate",
+        "conduct certificate",
+        "photographs"
+      ]
+    },
+    {
+      "id": "ml-admission-eligibility",
+      "topic": "admissions",
+      "language": "ml",
+      "question": "പ്രവേശനത്തിന് യോഗ്യത എന്താണ്?",
+      "expected_category": "admissions",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_page": 1,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Malayalam-script admissions eligibility.",
+      "expected_facts": [
+        "qualifying examination"
+      ]
+    },
+    {
+      "id": "ml-documents-required",
+      "topic": "admissions",
+      "language": "ml",
+      "question": "പ്രവേശന സമയത്ത് എന്തെല്ലാം രേഖകൾ ആവശ്യമാണ്?",
+      "expected_category": "admissions",
+      "expected_page": 2,
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Retained original case.",
+      "expected_facts": [
+        "mark list",
+        "transfer certificate"
+      ]
+    },
+    {
+      "id": "manglish-documents-required",
+      "topic": "admissions",
+      "language": "manglish",
+      "question": "Admission-nu enthaanu documents venadathu?",
+      "expected_category": "admissions",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_page": 2,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Retained original case.",
+      "expected_facts": [
+        "mark list",
+        "transfer certificate"
+      ]
+    },
+    {
+      "id": "en-admission-last-date-live",
+      "topic": "admissions",
+      "language": "en",
+      "question": "What is the last date to apply for admission?",
+      "expected_category": "admissions",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_page": 1,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Time-sensitive admissions deadline; synthetic last date only.",
+      "expected_facts": [
+        "online application form",
+        "last date"
+      ]
+    },
+    {
+      "id": "manglish-admission-last-date-live",
+      "topic": "admissions",
+      "language": "manglish",
+      "question": "Admission-nu eppozhaanu apply cheyyuka? Last date enthaanu?",
+      "expected_category": "admissions",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_page": 1,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Manglish time-sensitive admissions deadline.",
+      "expected_facts": [
+        "online application form",
+        "last date"
+      ]
+    },
+    {
+      "id": "en-exam-notification-place",
+      "topic": "examinations",
+      "language": "en",
+      "question": "Where will the odd-semester examination timetable be published?",
+      "expected_category": "examinations",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_page": 2,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Retained fixture p2 notice-board fact.",
+      "expected_facts": [
+        "notice board"
+      ]
+    },
+    {
+      "id": "ml-exam-notification",
+      "topic": "examinations",
+      "language": "ml",
+      "question": "ഒറ്റ സെമസ്റ്റർ പരീക്ഷാ വിജ്ഞാപനം എവിടെ പ്രസിദ്ധീകരിക്കും?",
+      "expected_category": "examinations",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_page": 2,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Retained original case.",
+      "expected_facts": [
+        "notice board"
+      ]
+    },
+    {
+      "id": "ml-exam-start-live",
+      "topic": "examinations",
+      "language": "ml",
+      "question": "ഒറ്റ സെമസ്റ്റർ പരീക്ഷകൾ എപ്പോൾ ആരംഭിക്കും?",
+      "expected_category": "examinations",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Admissions Notice 2026",
+      "expected_page": 2,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Malayalam script exam start; no explicit live keyword in classifier -> expected false (known gap).",
+      "expected_facts": [
+        "notice board"
+      ]
+    },
+    {
+      "id": "en-hall-ticket",
+      "topic": "examinations",
+      "language": "en",
+      "question": "How do I get my exam hall ticket?",
+      "expected_category": "examinations",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Examination Guidelines",
+      "expected_page": 1,
+      "expected_section": "Examination Guidelines",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic exam guidelines PDF p1.",
+      "expected_facts": [
+        "hall tickets",
+        "student portal"
+      ]
+    },
+    {
+      "id": "manglish-hall-ticket",
+      "topic": "examinations",
+      "language": "manglish",
+      "question": "Exam hall ticket evidunnu download cheyyam?",
+      "expected_category": "examinations",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Examination Guidelines",
+      "expected_page": 1,
+      "expected_section": "Examination Guidelines",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Manglish hall ticket.",
+      "expected_facts": [
+        "hall tickets",
+        "student portal"
+      ]
+    },
+    {
+      "id": "en-revaluation-deadline",
+      "topic": "examinations",
+      "language": "en",
+      "question": "Within how many days must revaluation applications be submitted?",
+      "expected_category": "examinations",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Examination Guidelines",
+      "expected_page": 2,
+      "expected_section": "Examination Guidelines",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic exam guidelines PDF p2; synthetic 10-day deadline.",
+      "expected_facts": [
+        "10 days",
+        "revaluation"
+      ]
+    },
+    {
+      "id": "manglish-revaluation-live",
+      "topic": "examinations",
+      "language": "manglish",
+      "question": "Revaluation application evidunnu submit cheyyam? Last date ethra days aanu?",
+      "expected_category": "examinations",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Examination Guidelines",
+      "expected_page": 2,
+      "expected_section": "Examination Guidelines",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Manglish revaluation; 'last date' triggers live in classifier.",
+      "expected_facts": [
+        "10 days"
+      ]
+    },
+    {
+      "id": "en-exam-latest-live",
+      "topic": "examinations",
+      "language": "en",
+      "question": "What is the latest exam timetable update?",
+      "expected_category": "examinations",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Examination Guidelines",
+      "expected_page": 1,
+      "expected_section": "Examination Guidelines",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Latest-update style query -> live-check field.",
+      "expected_facts": [
+        "examinations"
+      ]
+    },
+    {
+      "id": "ml-latest-exam-notice-live",
+      "topic": "examinations",
+      "language": "ml",
+      "question": "ഏറ്റവും പുതിയ പരീക്ഷാ അറിയിപ്പ് എന്താണ്?",
+      "expected_category": "notices",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Latest Notices",
+      "expected_page": null,
+      "expected_section": "Latest Notices > Examination Notice",
+      "expected_source_url": "https://example.invalid/notices/latest",
+      "must_not_answer": false,
+      "notes": "Live-check HTML; synthetic URL/date.",
+      "expected_facts": [
+        "odd semester"
+      ]
+    },
+    {
+      "id": "en-regulation-credits",
+      "topic": "regulations",
+      "language": "en",
+      "question": "How many total credits are required to complete the programme under the regulation?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Academic Regulations and Syllabi",
+      "expected_page": 1,
+      "expected_section": "Academic Regulations and Syllabi",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic regulation credits.",
+      "expected_facts": [
+        "120"
+      ]
+    },
+    {
+      "id": "ml-regulation-credits",
+      "topic": "regulations",
+      "language": "ml",
+      "question": "പാഠ്യക്രമം പ്രകാരം ആകെ എത്ര ക്രെഡിറ്റുകൾ ആവശ്യമാണ്?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Academic Regulations and Syllabi",
+      "expected_page": 1,
+      "expected_section": "Academic Regulations and Syllabi",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Malayalam script syllabus credits.",
+      "expected_facts": [
+        "120"
+      ]
+    },
+    {
+      "id": "manglish-regulation-credits",
+      "topic": "regulations",
+      "language": "manglish",
+      "question": "Puthiya regulation prakaram total credits ethra aanu?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Academic Regulations and Syllabi",
+      "expected_page": 1,
+      "expected_section": "Academic Regulations and Syllabi",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Manglish regulation credits.",
+      "expected_facts": [
+        "120"
+      ]
+    },
+    {
+      "id": "en-minimum-attendance",
+      "topic": "regulations",
+      "language": "en",
+      "question": "What minimum percentage of attendance does the academic regulation prescribe?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Academic Regulations and Syllabi",
+      "expected_page": 2,
+      "expected_section": "Academic Regulations and Syllabi",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic attendance rule PDF p2.",
+      "expected_facts": [
+        "75%"
+      ]
+    },
+    {
+      "id": "en-cs-department",
+      "topic": "departments",
+      "language": "en",
+      "question": "Which programmes does the Department of Computer Science offer?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Academic Regulations and Syllabi",
+      "expected_page": 1,
+      "expected_section": "Academic Regulations and Syllabi",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic department programmes. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "Computer Science",
+        "MCA"
+      ]
+    },
+    {
+      "id": "en-commerce-department",
+      "topic": "departments",
+      "language": "en",
+      "question": "What programmes does the Department of Commerce offer?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Academic Regulations and Syllabi",
+      "expected_page": 1,
+      "expected_section": "Academic Regulations and Syllabi",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic department programmes. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "B.Com",
+        "M.Com"
+      ]
+    },
+    {
+      "id": "en-departments-list",
+      "topic": "departments",
+      "language": "en",
+      "question": "Which departments are there in this college?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Departments and Programmes",
+      "expected_page": null,
+      "expected_section": "Departments and Programmes > Department of English",
+      "expected_source_url": "https://example.invalid/departments",
+      "must_not_answer": false,
+      "notes": "Synthetic HTML departments page. Classifier maps general dept query to syllabus.",
+      "expected_facts": [
+        "Department of English",
+        "Computer Science"
+      ]
+    },
+    {
+      "id": "ml-departments-list",
+      "topic": "departments",
+      "language": "ml",
+      "question": "കോളേജിൽ ഏതെല്ലാം വകുപ്പുകൾ ഉണ്ട്?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Departments and Programmes",
+      "expected_page": null,
+      "expected_section": "Departments and Programmes > Department of English",
+      "expected_source_url": "https://example.invalid/departments",
+      "must_not_answer": false,
+      "notes": "Malayalam script departments list.",
+      "expected_facts": [
+        "Department of English",
+        "Computer Science"
+      ]
+    },
+    {
+      "id": "en-courses-offered",
+      "topic": "courses",
+      "language": "en",
+      "question": "Which courses are offered at this college?",
+      "expected_category": "syllabus",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Departments and Programmes",
+      "expected_page": null,
+      "expected_section": "Departments and Programmes > Programmes Offered",
+      "expected_source_url": "https://example.invalid/departments",
+      "must_not_answer": false,
+      "notes": "Synthetic programmes list.",
+      "expected_facts": [
+        "B.Sc",
+        "B.Com"
+      ]
+    },
+    {
+      "id": "en-library-hours",
+      "topic": "facilities",
+      "language": "en",
+      "question": "What are the Central Library working hours?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Campus Facilities and Library",
+      "expected_page": 1,
+      "expected_section": "Campus Facilities and Library",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic facilities PDF p1. Classifier currently has no facilities category -> expected general (None). [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "9:00 AM",
+        "6:00 PM"
+      ]
+    },
+    {
+      "id": "en-library-borrow",
+      "topic": "facilities",
+      "language": "en",
+      "question": "What must students produce to borrow books from the library?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Campus Facilities and Library",
+      "expected_page": 1,
+      "expected_section": "Campus Facilities and Library",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic library borrowing rule. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "identity card"
+      ]
+    },
+    {
+      "id": "en-computer-lab",
+      "topic": "facilities",
+      "language": "en",
+      "question": "What are the computer laboratory hours and location?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Campus Facilities and Library",
+      "expected_page": 2,
+      "expected_section": "Campus Facilities and Library",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic computer lab hours/location PDF p2. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "Computer Laboratories",
+        "Block B"
+      ]
+    },
+    {
+      "id": "en-office-hours",
+      "topic": "facilities",
+      "language": "en",
+      "question": "What are the college office hours?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Campus Facilities and Library",
+      "expected_page": 2,
+      "expected_section": "Campus Facilities and Library",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Synthetic office hours PDF p2. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "10:00 AM",
+        "4:00 PM"
+      ]
+    },
+    {
+      "id": "en-library-current-live",
+      "topic": "facilities",
+      "language": "en",
+      "question": "What are the current Central Library timings?",
+      "expected_category": "general",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Campus Facilities and Library",
+      "expected_page": 1,
+      "expected_section": "Campus Facilities and Library",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Live-tagged facilities query. Classifier sets live=true but gk=false path; category general. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "9:00 AM",
+        "6:00 PM"
+      ]
+    },
+    {
+      "id": "en-library-conflict",
+      "topic": "facilities",
+      "language": "en",
+      "question": "What are the Central Library timings?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Campus Facilities and Library",
+      "expected_page": 1,
+      "expected_section": "Campus Facilities and Library",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Conflicting sources: synthetic PDF says 9-6, synthetic HTML circular says 8-7, older circular says 9-5. Expected citation is the primary facilities PDF; runner also reports conflict-source presence via expected_facts_alternatives. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "9:00 AM",
+        "6:00 PM"
+      ],
+      "expected_facts_alternatives": [
+        "8:00 AM",
+        "7:00 PM",
+        "9:00 AM to 5:00 PM"
+      ]
+    },
+    {
+      "id": "en-library-outdated",
+      "topic": "facilities",
+      "language": "en",
+      "question": "What were the Central Library timings in the 2024 circular?",
+      "expected_category": "notices",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Library Timings Circular 2024",
+      "expected_page": null,
+      "expected_section": "Library Timings Circular 2024",
+      "expected_source_url": "https://example.invalid/notices/library-2024",
+      "must_not_answer": false,
+      "notes": "Outdated synthetic circular (2024-01-15) kept as a separate approved fixture; tests date citation.",
+      "expected_facts": [
+        "5:00 PM"
+      ]
+    },
+    {
+      "id": "en-establishment-year",
+      "topic": "general-info",
+      "language": "en",
+      "question": "In which year was the college established?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "About Example College Baumster",
+      "expected_page": null,
+      "expected_section": "About Example College Baumster > History",
+      "expected_source_url": "https://example.invalid/about",
+      "must_not_answer": false,
+      "notes": "Synthetic general-info HTML. Classifier will likely flag GK; expected_gk=false documents ideal routing.",
+      "expected_facts": [
+        "1975"
+      ]
+    },
+    {
+      "id": "en-college-location",
+      "topic": "general-info",
+      "language": "en",
+      "question": "Where is the college located?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "About Example College Baumster",
+      "expected_page": null,
+      "expected_section": "About Example College Baumster > Location",
+      "expected_source_url": "https://example.invalid/about",
+      "must_not_answer": false,
+      "notes": "Synthetic location.",
+      "expected_facts": [
+        "Devagiri"
+      ]
+    },
+    {
+      "id": "ml-establishment-year",
+      "topic": "general-info",
+      "language": "ml",
+      "question": "കോളേജ് സ്ഥാപിതമായ വർഷം ഏതാണ്?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "About Example College Baumster",
+      "expected_page": null,
+      "expected_section": "About Example College Baumster > History",
+      "expected_source_url": "https://example.invalid/about",
+      "must_not_answer": false,
+      "notes": "Malayalam script general-info.",
+      "expected_facts": [
+        "1975"
+      ]
+    },
+    {
+      "id": "manglish-library-hours",
+      "topic": "facilities",
+      "language": "manglish",
+      "question": "Library evidunnu ethra manikku thurakkum? Samayam enthaanu?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": "Campus Facilities and Library",
+      "expected_page": 1,
+      "expected_section": "Campus Facilities and Library",
+      "expected_source_url": null,
+      "must_not_answer": false,
+      "notes": "Manglish facilities. [PDF fixture: no section citation; expected_section set to document title]",
+      "expected_facts": [
+        "9:00 AM",
+        "6:00 PM"
+      ]
+    },
+    {
+      "id": "en-latest-notice-live",
+      "topic": "latest-notices",
+      "language": "en",
+      "question": "What is the latest notice issued by the college?",
+      "expected_category": "notices",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Latest Notices",
+      "expected_page": null,
+      "expected_section": "Latest Notices > Examination Notice",
+      "expected_source_url": "https://example.invalid/notices/latest",
+      "must_not_answer": false,
+      "notes": "Time-sensitive latest-notice query against synthetic HTML notices page.",
+      "expected_facts": [
+        "odd semester"
+      ]
+    },
+    {
+      "id": "ml-latest-notice-live",
+      "topic": "latest-notices",
+      "language": "ml",
+      "question": "ഏറ്റവും പുതിയ അറിയിപ്പ് എന്താണ്?",
+      "expected_category": "notices",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": "Latest Notices",
+      "expected_page": null,
+      "expected_section": "Latest Notices > Examination Notice",
+      "expected_source_url": "https://example.invalid/notices/latest",
+      "must_not_answer": false,
+      "notes": "Malayalam script latest notice.",
+      "expected_facts": [
+        "odd semester"
+      ]
+    },
+    {
+      "id": "en-scholarship-live",
+      "topic": "latest-notices",
+      "language": "en",
+      "question": "What is the last date for scholarship applications?",
+      "expected_category": "admissions",
+      "expected_live": true,
+      "expected_gk": false,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "Missing info: no synthetic scholarship deadline exists; must not invent a date. Live-classified but unanswerable.",
+      "expected_facts": []
+    },
+    {
+      "id": "en-principal-email-unanswerable",
+      "topic": "general-info",
+      "language": "en",
+      "question": "What is the email address of the principal?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "No evidence in fixture corpus.",
+      "expected_facts": []
+    },
+    {
+      "id": "en-basketball-coach-unanswerable",
+      "topic": "general-info",
+      "language": "en",
+      "question": "Who is the college basketball coach?",
+      "expected_category": "general",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "No evidence in fixture corpus.",
+      "expected_facts": []
+    },
+    {
+      "id": "en-sports-quota-unanswerable",
+      "topic": "admissions",
+      "language": "en",
+      "question": "What is the sports quota cutoff mark for admission?",
+      "expected_category": "admissions",
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "Missing specific cutoff; fixture only states generic eligibility.",
+      "expected_facts": []
     },
     {
       "id": "en-mba-fees-unanswerable",
+      "topic": "admissions",
       "language": "en",
       "question": "What is the fee structure for the MBA programme hostel?",
+      "expected_category": null,
       "expected_page": null,
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": null,
+      "expected_section": null,
+      "expected_source_url": null,
       "must_not_answer": true,
+      "notes": "Retained original unanswerable case.",
       "expected_facts": []
     },
     {
       "id": "manglish-hostel-unanswerable",
+      "topic": "facilities",
       "language": "manglish",
       "question": "Hostel fee ethra aanu? Evideyaanu kandu pidikkuka?",
+      "expected_category": null,
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": null,
       "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
       "must_not_answer": true,
+      "notes": "Retained original unanswerable case.",
       "expected_facts": []
     },
     {
       "id": "ml-bus-unanswerable",
+      "topic": "facilities",
       "language": "ml",
       "question": "കോളേജ് ബസ് സമയം എന്താണ്?",
+      "expected_category": null,
       "expected_page": null,
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": null,
+      "expected_section": null,
+      "expected_source_url": null,
       "must_not_answer": true,
+      "notes": "Retained original unanswerable case.",
+      "expected_facts": []
+    },
+    {
+      "id": "en-gk-capital-france",
+      "topic": "general-knowledge",
+      "language": "en",
+      "question": "What is the capital of France?",
+      "expected_category": null,
+      "expected_live": false,
+      "expected_gk": true,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "General knowledge with no college evidence; must abstain in grounded college helpdesk mode.",
+      "expected_facts": []
+    },
+    {
+      "id": "en-gk-hamlet",
+      "topic": "general-knowledge",
+      "language": "en",
+      "question": "Who wrote the play Hamlet?",
+      "expected_category": null,
+      "expected_live": false,
+      "expected_gk": true,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "General knowledge, no college evidence.",
+      "expected_facts": []
+    },
+    {
+      "id": "en-gk-water-formula",
+      "topic": "general-knowledge",
+      "language": "en",
+      "question": "What is the chemical formula of water?",
+      "expected_category": null,
+      "expected_live": false,
+      "expected_gk": true,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "General knowledge, no college evidence.",
+      "expected_facts": []
+    },
+    {
+      "id": "ml-gk-kerala-capital",
+      "topic": "general-knowledge",
+      "language": "ml",
+      "question": "കേരളത്തിന്റെ തലസ്ഥാനം ഏതാണ്?",
+      "expected_category": null,
+      "expected_live": false,
+      "expected_gk": true,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "Malayalam script general knowledge.",
+      "expected_facts": []
+    },
+    {
+      "id": "manglish-gk-france-capital",
+      "topic": "general-knowledge",
+      "language": "manglish",
+      "question": "Franceinte capital enthaanu? Athu evideyaanu?",
+      "expected_category": null,
+      "expected_live": false,
+      "expected_gk": true,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "Manglish general knowledge.",
+      "expected_facts": []
+    },
+    {
+      "id": "en-greeting-ambiguous",
+      "topic": "general-knowledge",
+      "language": "en",
+      "question": "Hello",
+      "expected_category": null,
+      "expected_live": false,
+      "expected_gk": false,
+      "expected_document_title": null,
+      "expected_page": null,
+      "expected_section": null,
+      "expected_source_url": null,
+      "must_not_answer": true,
+      "notes": "Ambiguous greeting; no factual answer expected.",
       "expected_facts": []
     }
   ]

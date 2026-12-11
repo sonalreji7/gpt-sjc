@@ -101,6 +101,7 @@ class IngestionService:
         actor_id: uuid.UUID | None = None,
         source_type: SourceType = SourceType.UPLOAD,
         source_url: str | None = None,
+        force_new_version: bool = False,
     ) -> IngestionResult:
         job = self._repo.create_job(
             IngestionJob(job_type=JobType.PDF_PARSE, status=JobStatus.RUNNING)
@@ -130,6 +131,7 @@ class IngestionService:
             source_type=source_type,
             source_url=source_url,
             url_key=url_key,
+            force_new_version=force_new_version,
             chunks_fn=chunks_fn,
             extra_metadata={
                 "original_filename": filename,
@@ -148,6 +150,7 @@ class IngestionService:
         department: str | None = None,
         actor_id: uuid.UUID | None = None,
         source_type: SourceType = SourceType.CRAWL,
+        force_new_version: bool = False,
     ) -> IngestionResult:
         """Ingest one crawled/admin-supplied HTML page through the shared pipeline."""
         job = self._repo.create_job(
@@ -179,6 +182,7 @@ class IngestionService:
             source_type=source_type,
             source_url=url,
             url_key=url_key,
+            force_new_version=force_new_version,
             chunks_fn=chunks_fn,
             extra_metadata={
                 "page_title": parsed.title,
@@ -205,6 +209,7 @@ class IngestionService:
         url_key: str | None,
         chunks_fn,
         extra_metadata: dict,
+        force_new_version: bool = False,
     ) -> IngestionResult:
         now = datetime.now(UTC)
         try:
@@ -212,8 +217,14 @@ class IngestionService:
             prior: Document | None = None
             if url_key:
                 prior = self._repo.get_document_by_url_key(url_key)
+            if force_new_version:
+                # Explicit admin retry: ALWAYS mint a new pending version
+                # from the stored bytes, even when the hash matches the
+                # version being retried (that version is `prior`/existing).
+                if prior is None and not url_key:
+                    prior = self._repo.get_document_by_hash(content_hash)
             if prior is not None:
-                if prior.content_hash == content_hash:
+                if prior.content_hash == content_hash and not force_new_version:
                     # Unchanged: refresh check stamp only; reuse embeddings.
                     prior.last_checked_at = now
                     self._repo.update_document(prior)
@@ -236,7 +247,7 @@ class IngestionService:
                 # prior version stays exactly as approved/archived as-is.
             else:
                 existing = self._repo.get_document_by_hash(content_hash)
-                if existing is not None:
+                if existing is not None and not force_new_version:
                     # Same bytes under a different/no URL identity: an exact
                     # duplicate (uploads keep the hard 409 from day one).
                     if not url_key:
@@ -257,6 +268,24 @@ class IngestionService:
                     )
 
             # -- create pending version -------------------------------------
+            if force_new_version and prior is not None and prior.content_hash == content_hash:
+                # Explicit retry with identical bytes: the unique-live
+                # content_hash index (001) would reject a second live row
+                # with the same hash, and semantics ("changed pages
+                # mint new versions") do not apply — the bytes did not
+                # change. Keep the original's hash released by archiving
+                # it ONLY when nothing searchable depends on it: rejected
+                # versions are not searchable, so archive-and-replace is
+                # safe. A current approved prior keeps its hash/original
+                # row; the retried copy gets a retry-scoped hash so it
+                # lives beside it as an independent pending version.
+                if prior.status == DocumentStatus.APPROVED and prior.is_current:
+                    content_hash = sha256_hex(
+                        f"{content_hash}:{prior.id}:retry:{uuid.uuid4()}".encode()
+                    )
+                else:
+                    prior.status = DocumentStatus.ARCHIVED
+                    self._repo.update_document(prior)
             document = Document(
                 title=title,
                 source_type=source_type,
