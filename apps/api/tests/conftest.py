@@ -61,6 +61,11 @@ def client(repo: InMemoryRepository, storage: MemoryStorage) -> TestClient:
     app.dependency_overrides[deps.get_storage] = _storage_override
     app.dependency_overrides[deps.get_embedding_dep] = lambda: FakeEmbeddingProvider(dim=1024)
     app.dependency_overrides[deps.get_embedding_provider] = lambda: FakeEmbeddingProvider(dim=1024)
+
+    from app.services.llm import FakeLLMProvider
+
+    app.dependency_overrides[deps.get_llm_dep] = lambda: FakeLLMProvider()
+    app.dependency_overrides[deps.get_llm_provider] = lambda: FakeLLMProvider()
     app.dependency_overrides[deps.get_app_settings] = lambda: Settings(
         app_env="local", embedding_provider="fake", storage_backend="memory"
     )

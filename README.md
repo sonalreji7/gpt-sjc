@@ -17,12 +17,14 @@ An intelligent multilingual college helpdesk chatbot for **St. Joseph's College
 | M1 | Foundation and architecture | ✅ Complete |
 | M2 | Supabase infrastructure and database | ✅ Complete¹ |
 | M3 | Document ingestion engine | ✅ Complete |
-| M4 | Embeddings and retrieval | ⏳ Next |
-| M5–M12 | RAG generation → production handover | Planned |
+| M4 | Embeddings and retrieval | ✅ Complete |
+| M5 | RAG and answer generation | ✅ Complete |
+| M6 | Multilingual support and evaluation | ⏳ Next |
+| M7–M12 | Frontend → production handover | Planned |
 
-¹ Migration + RLS + repository layer are implemented and checked offline.
-Applying them to a hosted Supabase project requires project credentials
-(see [Setup](#setup)); the code runs against an in-memory store until then.
+¹ Hosted Supabase project live (migrations 001+002 applied, RLS enforced).
+The code still runs against an in-memory store locally when no credentials
+are configured (see [Setup](#setup)).
 
 ## Architecture (current state)
 

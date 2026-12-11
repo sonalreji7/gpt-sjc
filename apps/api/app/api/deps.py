@@ -23,6 +23,7 @@ from ingestion.embeddings.provider import EmbeddingProvider, build_embedding_pro
 
 from app.core.config import Settings, get_settings
 from app.db.repositories import Repository, build_repository
+from app.services.llm import LLMProvider, build_llm_provider
 from app.services.storage import Storage, build_storage
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,15 @@ def get_embedding_provider() -> EmbeddingProvider:
 
 def get_embedding_dep() -> EmbeddingProvider:
     return get_embedding_provider()
+
+
+@lru_cache
+def get_llm_provider() -> LLMProvider:
+    return build_llm_provider(get_settings())
+
+
+def get_llm_dep() -> LLMProvider:
+    return get_llm_provider()
 
 
 def get_app_settings() -> Settings:

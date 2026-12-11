@@ -42,7 +42,9 @@ class Settings(BaseSettings):
     # LLM provider (initial: Gemini; provider-abstracted, used from M5)
     ai_provider: str = "gemini"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    # gemini-2.5-flash was retired for new users (404); Google recommends
+    # gemini-3.5-flash-lite. Override via GEMINI_MODEL without code changes.
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     # Embeddings (real model selected/validated in M4)
     embedding_provider: EmbeddingProvider = "fake"
