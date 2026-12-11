@@ -57,6 +57,16 @@ class Settings(BaseSettings):
     # Calibrated conservatively from evaluation/ runs — see M6 record.
     min_semantic_score: float = Field(default=0.60, ge=0.0, le=1.0)
 
+    # Crawler (M9). Empty hosts = crawler refuses to run (safe default):
+    # set CRAWL_ALLOWED_HOSTS to the college's verified official domain(s)
+    # only after confirming them with the institution. Comma-separated.
+    crawl_allowed_hosts: str = ""
+    crawl_seeds: str = ""  # comma-separated seed URLs on allowed hosts
+    crawl_path_prefixes: str = "/"
+    crawl_max_pages: int = Field(default=200, ge=1)
+    crawl_max_depth: int = Field(default=3, ge=0)
+    crawl_delay_seconds: float = Field(default=1.0, ge=0.0)
+
     # Upload limits
     max_upload_bytes: int = Field(default=25 * 1024 * 1024, ge=1)
 

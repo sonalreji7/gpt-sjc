@@ -75,6 +75,7 @@ class IngestionService:
         category: str | None = None,
         actor_id: uuid.UUID | None = None,
         source_type: SourceType = SourceType.UPLOAD,
+        source_url: str | None = None,
     ) -> IngestionResult:
         # 1) Validate + hash -------------------------------------------------
         job = self._repo.create_job(
@@ -108,6 +109,7 @@ class IngestionService:
                 title=title,
                 source_type=source_type,
                 category=category,
+                source_url=source_url,
                 status=DocumentStatus.PENDING,
                 content_hash=content_hash,
                 ingested_by=actor_id,
