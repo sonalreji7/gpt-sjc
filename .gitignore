@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+/home/omarchy/Developer/GPT-sjc/.package-lock.json
+.env*
+*.env.local
+*.env.*.local
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.env
+venv7/
+.env7
+.venv/
+direnv/
+.Python
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*.log
+
+# OS
+.DS_Store
+Linux/
+
+# Supabase
+.functions/
+.supabase/
+
+# Production
+dist/
+build/
