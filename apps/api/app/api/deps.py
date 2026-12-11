@@ -19,6 +19,7 @@ import logging
 from functools import lru_cache
 
 from fastapi import Depends, Header, HTTPException, Request
+from ingestion.embeddings.provider import EmbeddingProvider, build_embedding_provider
 
 from app.core.config import Settings, get_settings
 from app.db.repositories import Repository, build_repository
@@ -40,6 +41,15 @@ def get_storage() -> Storage:
 def get_storage_dep() -> Storage:
     """Non-cached accessor used by routers (keeps tests able to rebind)."""
     return get_storage()
+
+
+@lru_cache
+def get_embedding_provider() -> EmbeddingProvider:
+    return build_embedding_provider(get_settings())
+
+
+def get_embedding_dep() -> EmbeddingProvider:
+    return get_embedding_provider()
 
 
 def get_app_settings() -> Settings:

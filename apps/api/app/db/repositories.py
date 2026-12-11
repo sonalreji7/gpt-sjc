@@ -10,13 +10,17 @@ Two implementations of one protocol:
   through the anon key when available (RLS still applies); writes always
   use the service-role client on the server.
 
-Vector similarity search (pgvector) and keyword retrieval are M4 concerns;
-this layer intentionally exposes plain data access only.
+M4 adds the retrieval contract: ``search_similar`` (pgvector cosine in
+Supabase, in-Python cosine in memory) and ``search_keyword`` (Postgres FTS
+in Supabase, token overlap in memory). Both only ever return chunks whose
+parent document is ``approved`` + ``is_current``, matching migration 002.
 """
 
 from __future__ import annotations
 
 import logging
+import math
+import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -29,6 +33,7 @@ from app.db.models import (
     DocumentStatus,
     IngestionJob,
     JobStatus,
+    RetrievedChunk,
 )
 
 logger = logging.getLogger(__name__)
@@ -53,6 +58,14 @@ class Repository(Protocol):
     # -- chunks --------------------------------------------------------------
     def add_contents(self, contents: list[DocumentContent]) -> list[DocumentContent]: ...
     def list_contents(self, document_id: uuid.UUID) -> list[DocumentContent]: ...
+
+    # -- retrieval (M4) --------------------------------------------------------
+    def search_similar(
+        self, embedding: list[float], *, top_k: int = 10, category: str | None = None
+    ) -> list[RetrievedChunk]: ...
+    def search_keyword(
+        self, query: str, *, top_k: int = 10, category: str | None = None
+    ) -> list[RetrievedChunk]: ...
 
     # -- audit ---------------------------------------------------------------
     def add_audit_log(self, entry: AuditLog) -> AuditLog: ...
@@ -156,6 +169,79 @@ class InMemoryRepository:
     def list_contents(self, document_id: uuid.UUID) -> list[DocumentContent]:
         return sorted(self._contents.get(document_id, []), key=lambda c: c.chunk_index)
 
+    # -- retrieval (M4, in-Python) ---------------------------------------------
+    def _approved_chunks(
+        self, category: str | None
+    ) -> list[tuple[Document, DocumentContent]]:
+        pairs: list[tuple[Document, DocumentContent]] = []
+        for doc_id, chunks in self._contents.items():
+            doc = self._documents.get(doc_id)
+            if doc is None or doc.status != DocumentStatus.APPROVED or not doc.is_current:
+                continue
+            if category is not None and doc.category != category:
+                continue
+            pairs.extend((doc, c) for c in chunks)
+        return pairs
+
+    @staticmethod
+    def _to_retrieved(doc: Document, chunk: DocumentContent, score: float | None) -> RetrievedChunk:
+        return RetrievedChunk(
+            content_id=chunk.id,
+            document_id=doc.id,
+            document_title=doc.title,
+            source_url=doc.source_url,
+            file_path=doc.file_path,
+            category=doc.category,
+            page_number=chunk.page_number,
+            section_title=chunk.section_title,
+            content=chunk.content,
+            chunk_index=chunk.chunk_index,
+            semantic_score=score,
+        )
+
+    def search_similar(
+        self, embedding: list[float], *, top_k: int = 10, category: str | None = None
+    ) -> list[RetrievedChunk]:
+        def cosine(a: list[float], b: list[float]) -> float:
+            if len(a) != len(b):
+                return -1.0
+            dot = sum(x * y for x, y in zip(a, b, strict=True))
+            na = math.sqrt(sum(x * x for x in a)) or 1.0
+            nb = math.sqrt(sum(y * y for y in b)) or 1.0
+            return dot / (na * nb)
+
+        scored: list[tuple[float, Document, DocumentContent]] = []
+        for doc, chunk in self._approved_chunks(category):
+            if chunk.embedding is None:
+                continue
+            scored.append((cosine(embedding, chunk.embedding), doc, chunk))
+        scored.sort(key=lambda t: t[0], reverse=True)
+        return [self._to_retrieved(d, c, s) for s, d, c in scored[:top_k]]
+
+    def search_keyword(
+        self, query: str, *, top_k: int = 10, category: str | None = None
+    ) -> list[RetrievedChunk]:
+        tokens = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2]
+        if not tokens:
+            return []
+        scored: list[tuple[float, Document, DocumentContent]] = []
+        for doc, chunk in self._approved_chunks(category):
+            text = f"{chunk.section_title or ''} {chunk.content}".lower()
+            hits = sum(text.count(tok) for tok in tokens)
+            if hits:
+                rc = self._to_retrieved(doc, chunk, float(hits))
+                rc.keyword_score = float(hits)
+                rc.sources = ("keyword",)
+                scored.append((float(hits), doc, chunk))
+        scored.sort(key=lambda t: t[0], reverse=True)
+        out: list[RetrievedChunk] = []
+        for score, doc, chunk in scored[:top_k]:
+            rc = self._to_retrieved(doc, chunk, None)
+            rc.keyword_score = score
+            rc.sources = ("keyword",)
+            out.append(rc)
+        return out
+
     # -- audit -----------------------------------------------------------------
     def add_audit_log(self, entry: AuditLog) -> AuditLog:
         self._audit_logs.append(entry)
@@ -241,7 +327,8 @@ class SupabaseRepository:
             .maybe_single()
             .execute()
         )
-        if not result.data:
+        # maybe_single() returns None (not an empty response) when no row matches.
+        if result is None or not getattr(result, "data", None):
             return None
         return self._to_document(result.data)
 
@@ -254,7 +341,8 @@ class SupabaseRepository:
             .maybe_single()
             .execute()
         )
-        if not result.data:
+        # maybe_single() returns None (not an empty response) when no row matches.
+        if result is None or not getattr(result, "data", None):
             return None
         return self._to_document(result.data)
 
@@ -308,7 +396,11 @@ class SupabaseRepository:
             payloads.append(data)
         result = self._client.table("document_contents").insert(payloads).execute()
         rows = getattr(result, "data", []) or []
-        return [DocumentContent(**row) for row in rows]
+        if not rows:
+            raise RuntimeError("insert into document_contents returned no rows")
+        # Return the validated inputs (ids/timestamps already set); pgvector
+        # round-trips as a string, so re-parsing rows would need coercion.
+        return contents
 
     def list_contents(self, document_id: uuid.UUID) -> list[DocumentContent]:
         result = (
@@ -319,6 +411,64 @@ class SupabaseRepository:
             .execute()
         )
         return [DocumentContent(**row) for row in (result.data or [])]
+
+    # -- retrieval (M4, Supabase RPCs from migration 002) -------------------------
+    @staticmethod
+    def _row_to_retrieved(row: dict[str, Any], score_key: str) -> RetrievedChunk:
+        chunk = RetrievedChunk(
+            content_id=uuid.UUID(row["content_id"]) if row.get("content_id") else None,
+            document_id=uuid.UUID(row["document_id"]),
+            document_title=row.get("document_title"),
+            source_url=row.get("source_url"),
+            file_path=row.get("file_path"),
+            category=row.get("category"),
+            page_number=row.get("page_number"),
+            section_title=row.get("section_title"),
+            content=row.get("content") or "",
+            chunk_index=row.get("chunk_index") or 0,
+        )
+        score = row.get(score_key)
+        if score_key == "similarity":
+            chunk.semantic_score = float(score) if score is not None else None
+            chunk.sources = ("semantic",)
+        else:
+            chunk.keyword_score = float(score) if score is not None else None
+            chunk.sources = ("keyword",)
+        return chunk
+
+    def search_similar(
+        self, embedding: list[float], *, top_k: int = 10, category: str | None = None
+    ) -> list[RetrievedChunk]:
+        try:
+            result = self._client.rpc(
+                "match_document_contents",
+                {
+                    "query_embedding": embedding,
+                    "match_count": top_k,
+                    "match_category": category,
+                },
+            ).execute()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("match_document_contents RPC failed: %s", exc)
+            return []
+        return [self._row_to_retrieved(r, "similarity") for r in (result.data or [])]
+
+    def search_keyword(
+        self, query: str, *, top_k: int = 10, category: str | None = None
+    ) -> list[RetrievedChunk]:
+        try:
+            result = self._client.rpc(
+                "search_document_contents_fts",
+                {
+                    "search_query": query,
+                    "match_count": top_k,
+                    "match_category": category,
+                },
+            ).execute()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("search_document_contents_fts RPC failed: %s", exc)
+            return []
+        return [self._row_to_retrieved(r, "rank") for r in (result.data or [])]
 
     # -- audit ----------------------------------------------------------------------
     def add_audit_log(self, entry: AuditLog) -> AuditLog:
@@ -366,7 +516,7 @@ class SupabaseRepository:
             .maybe_single()
             .execute()
         )
-        if not result.data:
+        if result is None or not getattr(result, "data", None):
             return None
         return IngestionJob(**result.data)
 

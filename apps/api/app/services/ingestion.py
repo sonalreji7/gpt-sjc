@@ -1,15 +1,13 @@
 """Ingestion service — the single pipeline both sources flow through.
 
-Pipeline (M3; embeddings are generated here in M4, currently via the
-configured provider seam):
+Pipeline (M3 ingestion + M4 embeddings):
 
 1. Validate bytes (size, extension, magic header) and hash the content.
 2. Reject exact duplicates of a *live* document (409) — re-uploading the
    same bytes is a client error, not a new version.
 3. Parse the PDF page-by-page (page numbers preserved for citations).
 4. Chunk content; create the document as ``pending`` (never searchable).
-5. Store the raw file and the chunks (embeddings left null until M4's
-   embedding step runs — the column/provider seam is already in place).
+5. Embed every chunk via the configured provider; store raw file + chunks.
 6. Record an audit entry and a completed ingestion job.
 
 Only the review workflow (admin dashboard, M8) can move a document to
@@ -24,6 +22,7 @@ import uuid
 from dataclasses import dataclass
 
 from ingestion.chunking.chunker import chunk_pages
+from ingestion.embeddings.provider import EmbeddingProvider
 from ingestion.parsers.pdf_parser import parse_pdf_bytes
 from ingestion.parsers.validation import PdfValidationError, validate_pdf_bytes
 
@@ -59,10 +58,12 @@ class IngestionService:
         settings: Settings,
         repository: Repository,
         storage: Storage,
+        embedding_provider: EmbeddingProvider,
     ) -> None:
         self._settings = settings
         self._repo = repository
         self._storage = storage
+        self._embedder = embedding_provider
 
     # ------------------------------------------------------------------
     def ingest_pdf(
@@ -122,6 +123,18 @@ class IngestionService:
             if not chunks:
                 raise IngestionError("document produced no text chunks")
 
+            # Embed every chunk (M4). Provider failure aborts ingestion
+            # loudly — silently storing unembedded chunks would poison
+            # retrieval; the operator can retry after fixing credentials.
+            try:
+                vectors = self._embedder.embed_texts([c.content for c in chunks])
+            except Exception as exc:  # noqa: BLE001
+                raise IngestionError(
+                    "Embedding provider failed; check EMBEDDING_PROVIDER / GEMINI_API_KEY."
+                ) from exc
+            if len(vectors) != len(chunks):
+                raise IngestionError("embedding provider returned a mismatched count")
+
             contents = [
                 DocumentContent(
                     document_id=document.id,
@@ -130,10 +143,9 @@ class IngestionService:
                     chunk_index=chunk.chunk_index,
                     chunk_size=chunk.chunk_size,
                     chunk_overlap=chunk.chunk_overlap,
-                    # embedding stays None until the M4 embedding step.
-                    embedding=None,
+                    embedding=vector,
                 )
-                for chunk in chunks
+                for chunk, vector in zip(chunks, vectors, strict=True)
             ]
 
             # 5) Persist file + chunks ---------------------------------------
@@ -152,6 +164,7 @@ class IngestionService:
                     details={
                         "source_type": source_type.value,
                         "chunk_count": len(contents),
+                        "embedding_provider": self._settings.embedding_provider,
                         "content_hash_prefix": content_hash[:12],
                         "job_id": str(job.id),
                     },

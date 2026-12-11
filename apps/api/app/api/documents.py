@@ -16,10 +16,17 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from ingestion.embeddings.provider import EmbeddingProvider
 from ingestion.parsers.validation import PdfValidationError
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_repository, get_settings, get_storage_dep, require_admin
+from app.api.deps import (
+    get_embedding_dep,
+    get_repository,
+    get_settings,
+    get_storage_dep,
+    require_admin,
+)
 from app.core.config import Settings
 from app.core.exceptions import AppError, ConflictError
 from app.db.models import Document, DocumentStatus, SourceType
@@ -71,8 +78,18 @@ def _to_out(document: Document) -> DocumentOut:
     return DocumentOut(**document.model_dump())
 
 
-def _ingestion(settings: Settings, repo: Repository, storage: Storage) -> IngestionService:
-    return IngestionService(settings=settings, repository=repo, storage=storage)
+def _ingestion(
+    settings: Settings,
+    repo: Repository,
+    storage: Storage,
+    embedder: EmbeddingProvider,
+) -> IngestionService:
+    return IngestionService(
+        settings=settings,
+        repository=repo,
+        storage=storage,
+        embedding_provider=embedder,
+    )
 
 
 # ----------------------------------------------------------------------
@@ -86,9 +103,10 @@ async def upload_document(
     settings: Settings = Depends(get_settings),
     repo: Repository = Depends(get_repository),
     storage: Storage = Depends(get_storage_dep),
+    embedder: EmbeddingProvider = Depends(get_embedding_dep),
 ) -> DocumentOut:
     data = await file.read()
-    service = _ingestion(settings, repo, storage)
+    service = _ingestion(settings, repo, storage, embedder)
     try:
         result = service.ingest_pdf(
             data=data,

@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class DocumentStatus(StrEnum):
@@ -73,6 +73,17 @@ class DocumentContent(_Base):
     content: str
     chunk_index: int
     embedding: list[float] | None = None
+
+    @field_validator("embedding", mode="before")
+    @classmethod
+    def _parse_pgvector(cls, value: object) -> object:
+        # Supabase/PostgREST serializes pgvector as a string "[-0.01,0.02,…]".
+        if isinstance(value, str):
+            text = value.strip().strip("[]")
+            if not text:
+                return None
+            return [float(part) for part in text.split(",")]
+        return value
     chunk_size: int | None = None
     chunk_overlap: int | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -86,6 +97,29 @@ class AuditLog(_Base):
     document_id: uuid.UUID | None = None
     details: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class RetrievedChunk(_Base):
+    """One evidence chunk returned by hybrid retrieval (M4).
+
+    Carries everything grounded generation (M5) needs for a citation:
+    document identity, source URL/file, category, and page number.
+    """
+
+    content_id: uuid.UUID | None = None
+    document_id: uuid.UUID
+    document_title: str | None = None
+    source_url: str | None = None
+    file_path: str | None = None
+    category: str | None = None
+    page_number: int | None = None
+    section_title: str | None = None
+    content: str
+    chunk_index: int = 0
+    semantic_score: float | None = None
+    keyword_score: float | None = None
+    fusion_score: float = 0.0
+    sources: tuple[str, ...] = ()
 
 
 class IngestionJob(_Base):

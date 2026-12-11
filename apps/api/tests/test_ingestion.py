@@ -1,6 +1,7 @@
 """End-to-end ingestion pipeline tests (service level)."""
 
 import pytest
+from ingestion.embeddings.provider import FakeEmbeddingProvider
 from ingestion.parsers.validation import PdfValidationError
 
 from app.core.config import Settings
@@ -16,7 +17,12 @@ from tests.fixtures.make_pdf import SAMPLE_PAGE_1, make_pdf
 def service(
     repo: InMemoryRepository, storage: MemoryStorage, settings: Settings
 ) -> IngestionService:
-    return IngestionService(settings=settings, repository=repo, storage=storage)
+    return IngestionService(
+        settings=settings,
+        repository=repo,
+        storage=storage,
+        embedding_provider=FakeEmbeddingProvider(dim=settings.embedding_dim),
+    )
 
 
 def test_ingest_creates_pending_document_with_chunks(service, repo):
@@ -29,6 +35,8 @@ def test_ingest_creates_pending_document_with_chunks(service, repo):
     chunks = repo.list_contents(doc.id)
     assert len(chunks) == result.chunk_count
     assert all(c.page_number == 1 for c in chunks)
+    # M4: every chunk is embedded at ingest time.
+    assert all(c.embedding is not None and len(c.embedding) == 1024 for c in chunks)
 
 
 def test_duplicate_bytes_rejected(service):

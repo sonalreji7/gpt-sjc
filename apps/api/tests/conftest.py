@@ -52,11 +52,15 @@ def client(repo: InMemoryRepository, storage: MemoryStorage) -> TestClient:
     async def _storage_override():
         return storage
 
+    from ingestion.embeddings.provider import FakeEmbeddingProvider
+
     from app.api import deps
 
     app.dependency_overrides[deps.get_repository] = _repo_override
     app.dependency_overrides[deps.get_storage_dep] = _storage_override
     app.dependency_overrides[deps.get_storage] = _storage_override
+    app.dependency_overrides[deps.get_embedding_dep] = lambda: FakeEmbeddingProvider(dim=1024)
+    app.dependency_overrides[deps.get_embedding_provider] = lambda: FakeEmbeddingProvider(dim=1024)
     app.dependency_overrides[deps.get_app_settings] = lambda: Settings(
         app_env="local", embedding_provider="fake", storage_backend="memory"
     )
