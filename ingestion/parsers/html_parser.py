@@ -72,7 +72,8 @@ def validate_html_bytes(data: bytes, *, max_bytes: int) -> None:
             "too_large", f"HTML is {len(data)} bytes; maximum allowed is {max_bytes}"
         )
     head = data[:4096].lower()
-    if b"<html" not in head and b"<!doctype" not in head and b"<head" not in head and b"<body" not in head:
+    markers = (b"<html", b"<!doctype", b"<head", b"<body")
+    if not any(m in head for m in markers):
         raise HtmlValidationError("not_html", "document does not look like HTML")
 
 
@@ -120,7 +121,12 @@ class _SectionExtractor(HTMLParser):
         if not text:
             return
         heading, path = self._current_heading()
-        if self.sections and self.sections[-1].heading_path == path and self.sections[-1].heading == heading:
+        same_section = (
+            self.sections
+            and self.sections[-1].heading_path == path
+            and self.sections[-1].heading == heading
+        )
+        if same_section:
             # Merge consecutive blocks under the same heading only when the
             # previous section came from continuous prose; lists/tables are
             # separate blocks but merging keeps chunks coherent.
@@ -164,9 +170,8 @@ class _SectionExtractor(HTMLParser):
         elif tag in _BLOCK_TAGS:
             self._flush_block()
             self._block_parts = []
-        elif tag == "br":
-            if self._block_parts is not None:
-                self._block_parts.append(" ")
+        elif tag == "br" and self._block_parts is not None:
+            self._block_parts.append(" ")
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "script" and self._jsonld_parts is not None:
@@ -226,7 +231,9 @@ class _SectionExtractor(HTMLParser):
         for item in items:
             if not isinstance(item, dict):
                 continue
-            for node in ([item] + [n for n in item.get("@graph", []) if isinstance(n, dict)] if isinstance(item.get("@graph"), list) else [item]):
+            graph = item.get("@graph") if isinstance(item.get("@graph"), list) else []
+            nodes = [item] + [n for n in graph if isinstance(n, dict)]
+            for node in nodes:
                 pub = _parse_iso(str(node.get("datePublished") or ""))
                 mod = _parse_iso(str(node.get("dateModified") or ""))
                 if pub is not None and self.published_at is None:
@@ -249,7 +256,7 @@ def parse_html_bytes(data: bytes) -> ParsedHtml:
     parser = _SectionExtractor()
     parser.feed(text)
     parser.close()
-    parser._flush_block()  # noqa: SLF001 - same-module final flush
+    parser._flush_block()
     sections = [s for s in parser.sections if s.text.strip()]
     if not sections:
         raise HtmlValidationError(
