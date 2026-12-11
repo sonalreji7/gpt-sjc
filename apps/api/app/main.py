@@ -42,7 +42,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    # M11 hardening: security headers on every response + per-client
+    # security headers on every response + per-client
     # rate limiting on public ask/upload endpoints (protects free-tier
     # provider quotas; 429 + Retry-After when exceeded).
     app.add_middleware(SecurityHeadersMiddleware)

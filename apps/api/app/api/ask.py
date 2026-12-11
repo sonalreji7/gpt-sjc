@@ -1,4 +1,4 @@
-"""Ask endpoint (M5) — grounded Q&A over approved knowledge.
+"""Ask endpoint — grounded Q&A over approved knowledge.
 
 Public, read-only. Answers are generated only from approved+current
 document excerpts (retrieval enforces this) and always carry citations;
@@ -47,7 +47,7 @@ class AskResponse(BaseModel):
     citations: list[CitationOut] = []
     abstained: bool = False
     evidence_used: int = 0
-    # Detected question language: "en" | "ml" | "manglish" (M6).
+    # Detected question language: "en" | "ml" | "manglish".
     language: str = "en"
 
 

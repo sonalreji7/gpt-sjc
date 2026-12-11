@@ -1,11 +1,11 @@
-"""Run the M9 official-site crawl (admin/operator tool, not a web route).
+"""Run the official-site crawl (admin/operator tool, not a web route).
 
 Reads CRAWL_* settings from apps/api/.env. Refuses to run when no allowed
 hosts are configured (safe default — set the college's verified official
 domain only after confirming it with the institution).
 
 Crawled PDFs land as `pending` through the normal ingestion pipeline;
-approve them in the admin dashboard (M8) before students can see them.
+approve them in the admin dashboard before students can see them.
 
 Usage (from repo root, keyed env in apps/api/.env):
     .venv/bin/python scripts/run_crawl.py [--dry-run]

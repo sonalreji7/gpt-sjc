@@ -1,6 +1,6 @@
 """Ingestion service — the single pipeline both sources flow through.
 
-Pipeline (M3 ingestion + M4 embeddings):
+Pipeline:
 
 1. Validate bytes (size, extension, magic header) and hash the content.
 2. Reject exact duplicates of a *live* document (409) — re-uploading the
@@ -10,7 +10,7 @@ Pipeline (M3 ingestion + M4 embeddings):
 5. Embed every chunk via the configured provider; store raw file + chunks.
 6. Record an audit entry and a completed ingestion job.
 
-Only the review workflow (admin dashboard, M8) can move a document to
+Only the review workflow (admin dashboard) can move a document to
 ``approved``, which is what makes it searchable. This service never
 approves anything itself.
 """
@@ -125,7 +125,7 @@ class IngestionService:
             if not chunks:
                 raise IngestionError("document produced no text chunks")
 
-            # Embed every chunk (M4). Provider failure aborts ingestion
+            # Embed every chunk. Provider failure aborts ingestion
             # loudly — silently storing unembedded chunks would poison
             # retrieval; the operator can retry after fixing credentials.
             try:

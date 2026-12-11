@@ -1,4 +1,4 @@
-"""Grounded answer service (M5) — the RAG generation half.
+"""Grounded answer service — the RAG generation half.
 
 Pipeline: question → hybrid retrieval (approved-only) → abstain if no
 evidence → grounded prompt → LLM → answer + citations.
@@ -78,7 +78,7 @@ class AnswerResult:
     citations: list[Citation] = field(default_factory=list)
     abstained: bool = False
     evidence_used: int = 0
-    # Detected question language: "en" | "ml" | "manglish" (M6).
+    # Detected question language: "en" | "ml" | "manglish".
     language: str = "en"
 
 
@@ -100,7 +100,7 @@ class AnswerService:
         self._llm = llm
         # Abstention floor on the best semantic (cosine) similarity, when
         # present. 0.0 (default) disables it — evidence presence alone
-        # gates. M6 evaluation calibrates a conservative floor; set via
+        # gates. Evaluation calibrates a conservative floor; set via
         # settings.min_semantic_score. Keyword-only hits (no semantic
         # score) are never filtered by this floor.
         self._min_semantic_score = min_semantic_score
@@ -189,7 +189,7 @@ class AnswerService:
 def _filter_by_semantic_floor(
     evidence: list[RetrievedChunk], floor: float
 ) -> list[RetrievedChunk]:
-    """Drop evidence whose best semantic score is below ``floor`` (M6).
+    """Drop evidence whose best semantic score is below ``floor``.
 
     Only chunks carrying a semantic score can be floored out; keyword-only
     hits always pass (embedding outages must not silence the keyword lane).

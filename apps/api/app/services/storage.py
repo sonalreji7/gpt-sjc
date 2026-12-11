@@ -4,7 +4,7 @@ Two backends behind one protocol:
 
 - :class:`MemoryStorage` — dict-backed, for local development and tests.
 - :class:`SupabaseStorage` — Supabase Storage bucket ``documents``
-  (private; created by the M2 setup — see docs/architecture/supabase-schema.md).
+  (private; see docs/architecture/supabase-schema.md).
 
 Objects are stored under server-generated paths (``uploads/<uuid>.pdf``);
 client-supplied filenames are never used as storage paths.

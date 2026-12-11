@@ -73,8 +73,8 @@ Notes:
 - [ ] `POST /api/documents` without/with wrong credential → 401
 - [ ] No secrets in browser bundles (view-source / DevTools network:
       only `NEXT_PUBLIC_*` values present)
-- [ ] Alembic-style record: note deploy date + commit SHA in
-      `milestones/m10_deployment.md`
+- [ ] Release record: note deploy date + commit SHA in your changelog /
+      release notes
 
 ## Rollback
 

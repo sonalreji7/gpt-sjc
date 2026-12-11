@@ -1,9 +1,9 @@
-"""Admin authentication (M8) — server-side verification, never frontend-trusted.
+"""Admin authentication — server-side verification, never frontend-trusted.
 
 Two accepted credentials on `Authorization: Bearer …` for admin routes:
 
 1. ``ADMIN_API_TOKEN`` — shared secret for server-to-server / CLI use
-   (constant-time comparison). Still supported from the M3 seam.
+   (constant-time comparison).
 2. A **Supabase Auth user access token** (JWT) issued to an admin who
    signed in via the dashboard. Verified here, server-side, by asking
    Supabase Auth (`get_user`) — the token is never trusted on sight, and
@@ -12,7 +12,7 @@ Two accepted credentials on `Authorization: Bearer …` for admin routes:
 Behaviour (fail-closed):
 - Production + neither credential configured → 503.
 - Local + no token configured + no Supabase configured → open with a
-  warning (local dev convenience only, unchanged from M3).
+  warning (local dev convenience only).
 - Any presented credential that fails verification → 401.
 
 The service-role key is used only inside the Supabase client constructor

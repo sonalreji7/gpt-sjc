@@ -1,11 +1,11 @@
-"""HTTP security middleware (M11 hardening).
+"""HTTP security middleware.
 
 - Security headers on every response (nosniff, frame denial, referrer
   policy, restrictive referrer/CSP baseline for a JSON API).
 - Per-client token-bucket rate limiting for public write-ish endpoints
   (`POST /api/ask`, `POST /api/documents`): protects the free-tier LLM/
   embedding quota and abuse, without external dependencies (in-process,
-  single-worker container — see M10). Client key = X-Forwarded-For first
+  single-worker container). Client key = X-Forwarded-For first
   hop when behind a trusted proxy, else the socket peer. Returns 429
   with `Retry-After`.
 

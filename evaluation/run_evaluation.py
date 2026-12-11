@@ -1,4 +1,4 @@
-"""M6 multilingual evaluation runner.
+"""Multilingual evaluation runner.
 
 Seeds the fixture corpus (tests/fixtures/make_pdf SAMPLE_PAGE_1/2) through
 the real ingestion pipeline, approves it, then measures per case:
@@ -15,7 +15,7 @@ Modes:
               semantic scores are meaningless here — retrieval metrics are
               keyword/fusion only. CI smoke.)
   (default)   live: settings from apps/api/.env (Supabase + Gemini).
-              Seeds a "[M6 eval]" document, approves, runs, archives it.
+              Seeds a "[eval]" document, approves, runs, archives it.
 
 Writes evaluation/results.json and prints a summary table. Exit code 0
 always (report, not gate) unless seeding itself fails.
@@ -104,7 +104,7 @@ def main() -> int:
         embedding_provider=embedder,
     )
     pdf = make_pdf([SAMPLE_PAGE_1, SAMPLE_PAGE_2])
-    title = "[M6 eval] Admissions fixture" if live else "Admission notice"
+    title = "[eval] Admissions fixture" if live else "Admission notice"
     result = ingestion.ingest_pdf(
         data=pdf, filename="m6-eval-fixture.pdf", title=title, category="admissions"
     )

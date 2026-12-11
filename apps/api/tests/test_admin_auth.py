@@ -1,4 +1,4 @@
-"""M8 tests: admin auth seam (API token + Supabase JWT paths).
+"""Admin auth tests: admin auth seam (API token + Supabase JWT paths).
 
 Offline: Supabase JWT verification is exercised with a stubbed client;
 the real Supabase Auth round-trip is live-verified with a real admin user.

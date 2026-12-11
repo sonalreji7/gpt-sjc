@@ -1,6 +1,6 @@
 """FastAPI dependencies: settings, repository, storage, admin auth.
 
-Admin authentication (M8): `Authorization: Bearer …` accepts either the
+Admin authentication: `Authorization: Bearer …` accepts either the
 ``ADMIN_API_TOKEN`` shared secret or a Supabase Auth user JWT, both
 verified server-side (see ``app.services.auth``). Behaviour:
 

@@ -1,4 +1,4 @@
-"""M9 tests: crawler policy, robots, fetcher, and crawl→ingest loop (offline)."""
+"""Crawler tests: crawler policy, robots, fetcher, and crawl→ingest loop (offline)."""
 
 import pytest
 from ingestion.crawler.allowlist import CrawlPolicy, filter_allowed_links, is_url_allowed

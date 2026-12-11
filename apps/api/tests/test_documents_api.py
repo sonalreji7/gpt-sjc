@@ -38,7 +38,7 @@ def test_upload_list_get_chunks_review_flow(client: TestClient):
     chunks = client.get(f"/api/documents/{doc['id']}/chunks").json()
     assert chunks
     assert any(c["page_number"] == 1 for c in chunks)
-    assert all(c["has_embedding"] is True for c in chunks)  # M4: embedded at ingest
+    assert all(c["has_embedding"] is True for c in chunks)  # embedded at ingest
 
     # Approve -> visible/searchable state
     reviewed = client.post(

@@ -35,7 +35,7 @@ def test_ingest_creates_pending_document_with_chunks(service, repo):
     chunks = repo.list_contents(doc.id)
     assert len(chunks) == result.chunk_count
     assert all(c.page_number == 1 for c in chunks)
-    # M4: every chunk is embedded at ingest time.
+    # every chunk is embedded at ingest time.
     assert all(c.embedding is not None and len(c.embedding) == 1024 for c in chunks)
 
 

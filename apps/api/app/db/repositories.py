@@ -10,7 +10,7 @@ Two implementations of one protocol:
   through the anon key when available (RLS still applies); writes always
   use the service-role client on the server.
 
-M4 adds the retrieval contract: ``search_similar`` (pgvector cosine in
+The retrieval contract: ``search_similar`` (pgvector cosine in
 Supabase, in-Python cosine in memory) and ``search_keyword`` (Postgres FTS
 in Supabase, token overlap in memory). Both only ever return chunks whose
 parent document is ``approved`` + ``is_current``, matching migration 002.
@@ -59,7 +59,7 @@ class Repository(Protocol):
     def add_contents(self, contents: list[DocumentContent]) -> list[DocumentContent]: ...
     def list_contents(self, document_id: uuid.UUID) -> list[DocumentContent]: ...
 
-    # -- retrieval (M4) --------------------------------------------------------
+    # -- retrieval --------------------------------------------------------
     def search_similar(
         self, embedding: list[float], *, top_k: int = 10, category: str | None = None
     ) -> list[RetrievedChunk]: ...
@@ -169,7 +169,7 @@ class InMemoryRepository:
     def list_contents(self, document_id: uuid.UUID) -> list[DocumentContent]:
         return sorted(self._contents.get(document_id, []), key=lambda c: c.chunk_index)
 
-    # -- retrieval (M4, in-Python) ---------------------------------------------
+    # -- retrieval (in-Python) ---------------------------------------------
     def _approved_chunks(
         self, category: str | None
     ) -> list[tuple[Document, DocumentContent]]:
@@ -412,7 +412,7 @@ class SupabaseRepository:
         )
         return [DocumentContent(**row) for row in (result.data or [])]
 
-    # -- retrieval (M4, Supabase RPCs from migration 002) -------------------------
+    # -- retrieval (Supabase RPCs, migration 002) -------------------------
     @staticmethod
     def _row_to_retrieved(row: dict[str, Any], score_key: str) -> RetrievedChunk:
         chunk = RetrievedChunk(

@@ -1,4 +1,4 @@
-"""M6 tests: language detection + abstention floor (offline, fakes)."""
+"""Multilingual tests: language detection + abstention floor (offline, fakes)."""
 
 from fastapi.testclient import TestClient
 from ingestion.embeddings.provider import FakeEmbeddingProvider

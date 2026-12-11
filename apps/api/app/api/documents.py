@@ -1,11 +1,11 @@
-"""Document endpoints (admin-facing skeleton; student chat comes in M5–M7).
+"""Document endpoints (admin-facing).
 
 All write/review routes require administrator authentication
 (:func:`app.api.deps.require_admin`). Uploads are PDF-only; validation
 failures map to typed HTTP errors from the ingestion service.
 
 Review workflow (approve/reject) is intentionally minimal here — the full
-admin dashboard is M8 — but approving is the *only* path that makes a
+admin dashboard — but approving is the *only* path that makes a
 document searchable, so it lives with the data layer from day one.
 """
 
@@ -211,7 +211,7 @@ def review_document(
     doc.reviewed_at = datetime.now(UTC)
     updated = repo.update_document(doc)
     # Audit every administrative review decision with the verified actor
-    # (M11). actor_id stays null unless the identity carries a UUID;
+    #. actor_id stays null unless the identity carries a UUID;
     # the human-readable identifier is preserved in details either way.
     identity = getattr(request.state, "admin_identity", None)
     actor_kind = getattr(identity, "kind", "unconfigured-local")
@@ -250,5 +250,5 @@ def delete_document(
         except Exception as exc:  # noqa: BLE001 - best-effort file cleanup
             logger.warning("Failed to delete stored file for %s: %s", document_id, exc)
     # Archive rather than hard-delete: preserves history and releases the
-    # content hash for a corrected re-upload. (Hard delete is an M8/M11 call.)
+    # content hash for a corrected re-upload.
     repo.archive_document(document_id)

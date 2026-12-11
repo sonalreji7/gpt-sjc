@@ -35,36 +35,36 @@ class Settings(BaseSettings):
     storage_backend: StorageBackend = "memory"
 
     # Administrator auth — interim bearer-token seam. Real Supabase Auth
-    # enforcement arrives with the admin dashboard (M8) and is hardened
-    # in M11. When unset in production, admin endpoints return 503.
+    # enforcement arrives with the admin dashboard and is hardened
+    # When unset in production, admin endpoints return 503.
     admin_api_token: str = ""
 
-    # LLM provider (initial: Gemini; provider-abstracted, used from M5)
+    # LLM provider (initial: Gemini; provider-abstracted)
     ai_provider: str = "gemini"
     gemini_api_key: str = ""
     # gemini-2.5-flash was retired for new users (404); Google recommends
     # gemini-3.5-flash-lite. Override via GEMINI_MODEL without code changes.
     gemini_model: str = "gemini-3.5-flash-lite"
 
-    # Embeddings (real model selected/validated in M4)
+    # Embeddings
     embedding_provider: EmbeddingProvider = "fake"
     gemini_embedding_model: str = "gemini-embedding-001"
     local_embedding_model: str = "intfloat/multilingual-e5-large"
     embedding_dim: int = 1024
 
-    # Answer abstention (M6 calibration): minimum best semantic (cosine)
+    # Answer abstention: minimum best semantic (cosine)
     # similarity for evidence to reach the LLM. 0 disables the floor.
-    # Calibrated conservatively from evaluation/ runs — see M6 record.
+    # Calibrated conservatively from evaluation/ runs (see README).
     min_semantic_score: float = Field(default=0.60, ge=0.0, le=1.0)
 
-    # Rate limiting (M11): per-client token buckets on POST /api/ask and
+    # Rate limiting: per-client token buckets on POST /api/ask and
     # POST /api/documents. Generous by default; raise for launch traffic.
     rate_limit_ask_per_minute: float = Field(default=30.0, gt=0)
     rate_limit_ask_burst: int = Field(default=30, ge=1)
     rate_limit_upload_per_minute: float = Field(default=10.0, gt=0)
     rate_limit_upload_burst: int = Field(default=10, ge=1)
 
-    # Crawler (M9). Empty hosts = crawler refuses to run (safe default):
+    # Crawler. Empty hosts = crawler refuses to run (safe default):
     # set CRAWL_ALLOWED_HOSTS to the college's verified official domain(s)
     # only after confirming them with the institution. Comma-separated.
     crawl_allowed_hosts: str = ""

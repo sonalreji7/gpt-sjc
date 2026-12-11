@@ -1,4 +1,4 @@
-"""Tests for the M9 crawler policy layer (allowlist + link extraction)."""
+"""Tests for the crawler policy layer (allowlist + link extraction)."""
 
 from ingestion.crawler.allowlist import (
     CrawlPolicy,

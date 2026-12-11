@@ -1,9 +1,9 @@
-"""Hybrid retrieval service (M4).
+"""Hybrid retrieval service.
 
 Combines semantic (pgvector cosine) and keyword (Postgres FTS) retrieval
 over **approved + current** documents only, then merges with Reciprocal
 Rank Fusion (RRF) so neither signal dominates. This is the retrieval half
-of RAG; grounded generation (M5) consumes :class:`RetrievedChunk` results
+of RAG; grounded generation consumes :class:`RetrievedChunk` results
 and must cite them.
 
 Design notes:
@@ -12,7 +12,7 @@ Design notes:
   fusion, and the public contract.
 - Pending/rejected/archived documents are filtered at the SQL/RPC layer
   *and* re-checked here against the parent document — defence in depth.
-- Scores are fusion scores, not probabilities. Callers (M5) decide
+- Scores are fusion scores, not probabilities. Callers decide
   abstention thresholds; retrieval returns ranked evidence only.
 """
 

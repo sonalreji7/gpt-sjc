@@ -1,4 +1,4 @@
-"""Crawl → ingest worker pipeline (M9).
+"""Crawl → ingest worker pipeline.
 
 One job: BFS from seed URLs over the allowlisted college site, respecting
 robots.txt and the fetcher's safety caps. HTML pages are traversed for

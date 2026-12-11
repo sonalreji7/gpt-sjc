@@ -1,4 +1,4 @@
-"""M11 tests: security headers, rate limiting, review audit trail."""
+"""Hardening tests: security headers, rate limiting, review audit trail."""
 
 from fastapi.testclient import TestClient
 

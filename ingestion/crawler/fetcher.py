@@ -1,4 +1,4 @@
-"""Safe HTTP fetching for the crawler (M9).
+"""Safe HTTP fetching for the crawler.
 
 Defences (a crawl target is untrusted input — see CLAUDE.md):
 - http/https only, redirects re-checked against the allowlist policy

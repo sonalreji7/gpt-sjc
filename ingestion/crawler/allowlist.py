@@ -1,10 +1,11 @@
 """Crawler policy: domain/path allowlisting and link extraction.
 
 This module is the *policy* layer for the automated website ingestion
-scheduled in M9. It answers "may we fetch this URL?" and "which links does
+. It answers "may we fetch this URL?" and "which links does
 this page publish?" — pure, offline-testable functions. The crawl loop
 itself (fetching, robots.txt enforcement over HTTP, scheduling, change
-detection) is implemented in M9 on top of this policy.
+detection) is implemented on top of this policy
+(see ingestion/workers/pipeline.py).
 
 Rules enforced here:
 - http/https schemes only (no javascript:, mailto:, data:, ...)

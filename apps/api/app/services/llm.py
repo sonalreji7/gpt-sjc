@@ -1,4 +1,4 @@
-"""LLM provider seam (M5) — mirrors ingestion.embeddings.provider.
+"""LLM provider seam — mirrors ingestion.embeddings.provider.
 
 The answer service talks only to :class:`LLMProvider`; concrete providers
 are selected by ``AI_PROVIDER``:

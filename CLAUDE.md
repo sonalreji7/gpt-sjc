@@ -120,10 +120,11 @@ gpt-sjc/
 └── .gitignore              ← Git ignore rules
 ```
 
-## Current Milestone
-See `milestones/` — each milestone file records its status, acceptance
-criteria, and known limitations. Work on a subsequent milestone starts only
-after the current one is complete, tested, and reviewed.
+## Working Agreement
+Work incrementally, one well-scoped change at a time: implement, test,
+review — then move on. Keep `README.md` current as the public face of
+the project, and record significant architectural decisions under
+`docs/decisions/`.
 
 ---
 

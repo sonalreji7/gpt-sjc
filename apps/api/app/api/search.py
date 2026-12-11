@@ -1,9 +1,9 @@
-"""Retrieval endpoint (M4) — evidence search over approved knowledge.
+"""Retrieval endpoint — evidence search over approved knowledge.
 
 This is the retrieval half of RAG exposed directly so it can be evaluated
-before grounded generation (M5) lands. It is public (read-only, approved
+before grounded generation lands. It is public (read-only, approved
 documents only, enforced by RLS + RPC filters) but still rate-limited by
-deployment config in M10/M11.
+deployment configuration.
 
 Response chunks carry full citation material: document title, source URL
 or file path, category, and page number.

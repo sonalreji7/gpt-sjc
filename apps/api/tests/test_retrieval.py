@@ -1,4 +1,4 @@
-"""M4 tests: hybrid retrieval (semantic + keyword, approved-only)."""
+"""Retrieval tests: hybrid retrieval (semantic + keyword, approved-only)."""
 
 from fastapi.testclient import TestClient
 from ingestion.embeddings.provider import FakeEmbeddingProvider

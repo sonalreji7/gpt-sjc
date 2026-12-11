@@ -100,9 +100,9 @@ class AuditLog(_Base):
 
 
 class RetrievedChunk(_Base):
-    """One evidence chunk returned by hybrid retrieval (M4).
+    """One evidence chunk returned by hybrid retrieval.
 
-    Carries everything grounded generation (M5) needs for a citation:
+    Carries everything grounded generation needs for a citation:
     document identity, source URL/file, category, and page number.
     """
 

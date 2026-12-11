@@ -1,4 +1,4 @@
-"""robots.txt fetching + rule evaluation (M9).
+"""robots.txt fetching + rule evaluation.
 
 The crawler must respect robots.txt before fetching anything from a host.
 This module fetches `/robots.txt` once per host, parses the group(s) that

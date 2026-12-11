@@ -1,4 +1,4 @@
-"""User-language detection (M6) — English / Malayalam / Manglish.
+"""User-language detection — English / Malayalam / Manglish.
 
 CLAUDE.md requires preserving the user's preferred language. Detection is
 deliberately simple and offline (no extra dependency, no network):

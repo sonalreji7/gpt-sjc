@@ -1,4 +1,4 @@
-"""M5 tests: grounded answer generation (fake LLM + in-memory store)."""
+"""Answer tests: grounded answer generation (fake LLM + in-memory store)."""
 
 from fastapi.testclient import TestClient
 from ingestion.embeddings.provider import FakeEmbeddingProvider

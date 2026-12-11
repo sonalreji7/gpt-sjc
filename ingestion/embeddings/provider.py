@@ -10,11 +10,10 @@ concrete providers are selected by ``EMBEDDING_PROVIDER``:
 - ``gemini`` — Google Gemini embedding API (dimensions truncated to the
   configured ``embedding_dim``; requires ``GEMINI_API_KEY``).
 - ``local``  — local ``sentence-transformers`` model (e.g.
-  ``intfloat/multilingual-e5-large``, 1024 dims). Heavy; selected and
-  validated in M4.
+  ``intfloat/multilingual-e5-large``, 1024 dims). Heavy; optional.
 
-The real model choice and its validation against Malayalam/Manglish
-retrieval quality happen in M4 — this milestone only establishes the seam.
+The default real model (Gemini) was validated against Malayalam/Manglish
+retrieval quality during development.
 """
 
 from __future__ import annotations
@@ -109,7 +108,7 @@ class GeminiEmbeddingProvider:
 
 
 class LocalEmbeddingProvider:
-    """Local sentence-transformers model (selected/validated in M4)."""
+    """Local sentence-transformers model (optional, heavy)."""
 
     def __init__(self, *, model_name: str, dim: int) -> None:
         try:
