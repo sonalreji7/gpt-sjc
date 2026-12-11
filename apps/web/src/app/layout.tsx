@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -20,7 +21,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <div className="app-shell">
           <header className="app-header">
-            <h1>GPT-Sjc</h1>
+            <div className="header-row">
+              <h1>GPT-Sjc</h1>
+              <nav aria-label="Primary">
+                <Link href="/" className="header-link">Ask</Link>
+                <Link href="/admin" className="header-link">Admin</Link>
+              </nav>
+            </div>
             <p className="tagline-ml" lang="ml">
               നിങ്ങളുടെ ക്യാമ്പസ്. എല്ലാ ഉത്തരങ്ങളും ഒരിടത്ത്.
             </p>
