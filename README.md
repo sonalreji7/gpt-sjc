@@ -19,12 +19,20 @@ An intelligent multilingual college helpdesk chatbot for **St. Joseph's College
 | M3 | Document ingestion engine | ✅ Complete |
 | M4 | Embeddings and retrieval | ✅ Complete |
 | M5 | RAG and answer generation | ✅ Complete |
-| M6 | Multilingual support and evaluation | ⏳ Next |
-| M7–M12 | Frontend → production handover | Planned |
+| M6 | Multilingual support and evaluation | ✅ Complete |
+| M7 | Next.js student frontend | ✅ Complete |
+| M8 | Admin dashboard + Supabase Auth | ✅ Complete |
+| M9 | Official-website crawler pipeline | ✅ Complete² |
+| M10 | Deployment artifacts + runbook | ✅ Complete² |
+| M11 | Security hardening | ✅ Complete |
+| M12 | Production handover | ✅ Complete |
 
 ¹ Hosted Supabase project live (migrations 001+002 applied, RLS enforced).
 The code still runs against an in-memory store locally when no credentials
 are configured (see [Setup](#setup)).
+² Mechanism complete and live-verified; activation needs owner steps
+(confirmed college domain for the crawler, cloud accounts for deploy) —
+see `docs/deployment.md` and the M9/M10 milestone records.
 
 ## Architecture (current state)
 
