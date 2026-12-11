@@ -19,6 +19,8 @@ import {
   deleteDocument,
   listChunks,
   listDocuments,
+  listVersions,
+  retryDocument,
   reviewDocument,
   uploadDocument,
 } from "@/lib/adminApi";
@@ -34,6 +36,13 @@ const CATEGORIES = [
   "general",
 ] as const;
 
+function fmtDateTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString();
+}
+
 export default function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +57,14 @@ export default function AdminPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AdminDocument | null>(null);
   const [chunks, setChunks] = useState<AdminChunk[]>([]);
+  const [versions, setVersions] = useState<AdminDocument[]>([]);
+  const [metaBusy, setMetaBusy] = useState(false);
+  const [metaMsg, setMetaMsg] = useState<string | null>(null);
+  const [metaTitle, setMetaTitle] = useState("");
+  const [metaCategory, setMetaCategory] = useState<string>("general");
+  const [metaDepartment, setMetaDepartment] = useState("");
+  const [metaSourceUrl, setMetaSourceUrl] = useState("");
+  const [metaPublished, setMetaPublished] = useState("");
 
   const [uploadTitle, setUploadTitle] = useState("");
   const [uploadCategory, setUploadCategory] = useState<string>("general");
@@ -158,9 +175,73 @@ export default function AdminPage() {
   async function openChunks(doc: AdminDocument) {
     if (!bearer) return;
     setSelected(doc);
+    setMetaMsg(null);
+    setMetaTitle(doc.title);
+    setMetaCategory(doc.category ?? "general");
+    setMetaDepartment(doc.department ?? "");
+    setMetaSourceUrl(doc.source_url ?? "");
+    setMetaPublished(doc.published_at ? doc.published_at.slice(0, 10) : "");
     setChunks([]);
+    setVersions([]);
     try {
-      setChunks(await listChunks(bearer, doc.id));
+      const [chunkList, versionList] = await Promise.all([
+        listChunks(bearer, doc.id),
+        listVersions(bearer, doc.id).catch(() => [doc] as AdminDocument[]),
+      ]);
+      setChunks(chunkList);
+      setVersions(versionList);
+    } catch (err) {
+      setLoadError((err as Error).message);
+    }
+  }
+
+  /**
+   * Metadata save choice (backend applies metadata before the status
+   * transition of the review action): we keep the document's current
+   * visibility by re-sending its own status as the action —
+   * approved->approve, rejected->reject, archived->archive. A pending
+   * document has no neutral action, so we send "reject" (it stays out of
+   * search) and warn in the UI; an admin can re-approve afterwards.
+   */
+  async function saveMetadata() {
+    if (!bearer || !selected) return;
+    const action =
+      selected.status === "approved"
+        ? "approve"
+        : selected.status === "archived"
+          ? "archive"
+          : "reject";
+    setMetaBusy(true);
+    setMetaMsg(null);
+    try {
+      const updated = await reviewDocument(bearer, selected.id, action, undefined, {
+        title: metaTitle.trim() || undefined,
+        category: metaCategory || null,
+        department: metaDepartment.trim() || null,
+        source_url: metaSourceUrl.trim() || null,
+        published_at: metaPublished ? new Date(metaPublished).toISOString() : null,
+      });
+      setSelected(updated);
+      setMetaMsg(
+        action === "reject" && selected.status === "pending"
+          ? "Metadata saved. Note: this pending document is now marked rejected — approve it when ready."
+          : "Metadata saved.",
+      );
+      await refresh();
+    } catch (err) {
+      setMetaMsg((err as Error).message);
+    } finally {
+      setMetaBusy(false);
+    }
+  }
+
+  async function retryIngestion(doc: AdminDocument) {
+    if (!bearer) return;
+    try {
+      const created = await retryDocument(bearer, doc.id);
+      setMetaMsg(`Re-ingested as a new pending version: "${created.title}".`);
+      await refresh();
+      if (created) void openChunks(created);
     } catch (err) {
       setLoadError((err as Error).message);
     }
@@ -362,6 +443,113 @@ export default function AdminPage() {
             {selected.category ? ` · Category: ${selected.category}` : ""}
             {` · Ingested ${new Date(selected.ingested_at).toLocaleString()}`}
           </p>
+          <p className="admin-note">
+            Version {selected.version} · {selected.is_current ? "current" : "superseded"}
+            {selected.department ? ` · Dept: ${selected.department}` : ""}
+          </p>
+          {selected.source_url && (
+            <p className="admin-note">
+              Source:{" "}
+              <a href={selected.source_url} target="_blank" rel="noreferrer">
+                {selected.source_url}
+              </a>
+            </p>
+          )}
+          {(selected.last_checked_at || selected.last_verified_at) && (
+            <p className="admin-note">
+              {selected.last_checked_at &&
+                `Last checked ${fmtDateTime(selected.last_checked_at)}`}
+              {selected.last_verified_at &&
+                ` · Last verified ${fmtDateTime(selected.last_verified_at)}`}
+            </p>
+          )}
+
+          {versions.length > 1 && (
+            <div className="version-list" aria-label="Document versions">
+              <h4>Versions ({versions.length})</h4>
+              <ul className="doc-list">
+                {versions.map((v) => (
+                  <li key={v.id} className={selected.id === v.id ? "is-selected" : ""}>
+                    <button
+                      type="button"
+                      className="doc-row"
+                      onClick={() => void openChunks(v)}
+                    >
+                      <span className="doc-title">
+                        v{v.version} — {v.title}
+                      </span>
+                      <span className={`doc-status status-${v.status}`}>
+                        {v.status}
+                      </span>
+                      <span className="doc-cat">
+                        {v.is_current ? "current" : "superseded"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <form
+            className="upload-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveMetadata();
+            }}
+          >
+            <h4>Edit metadata</h4>
+            <label htmlFor="meta-title">Title</label>
+            <input
+              id="meta-title"
+              type="text"
+              value={metaTitle}
+              onChange={(e) => setMetaTitle(e.target.value)}
+            />
+            <label htmlFor="meta-category">Category</label>
+            <select
+              id="meta-category"
+              value={metaCategory}
+              onChange={(e) => setMetaCategory(e.target.value)}
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <label htmlFor="meta-department">Department (optional)</label>
+            <input
+              id="meta-department"
+              type="text"
+              value={metaDepartment}
+              onChange={(e) => setMetaDepartment(e.target.value)}
+              placeholder="e.g. Computer Science"
+            />
+            <label htmlFor="meta-source-url">Source URL (optional)</label>
+            <input
+              id="meta-source-url"
+              type="url"
+              value={metaSourceUrl}
+              onChange={(e) => setMetaSourceUrl(e.target.value)}
+              placeholder="https://…"
+            />
+            <label htmlFor="meta-published">Published date (optional)</label>
+            <input
+              id="meta-published"
+              type="date"
+              value={metaPublished}
+              onChange={(e) => setMetaPublished(e.target.value)}
+            />
+            <button type="submit" className="send-btn send-btn-secondary" disabled={metaBusy}>
+              {metaBusy ? "Saving…" : "Save metadata"}
+            </button>
+            {selected.status === "pending" && (
+              <p className="admin-note">
+                Note: saving metadata for a pending document marks it
+                rejected (stays out of search). Approve it again when ready.
+              </p>
+            )}
+            {metaMsg && <p className="admin-note" role="status">{metaMsg}</p>}
+          </form>
           <div className="review-actions">
             <button
               type="button"
@@ -394,6 +582,15 @@ export default function AdminPage() {
             >
               Remove file &amp; archive
             </button>
+            {selected.file_path && (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => void retryIngestion(selected)}
+              >
+                Retry ingestion
+              </button>
+            )}
           </div>
 
           <h4>Extracted chunks ({chunks.length}) — check page numbers</h4>
@@ -405,7 +602,9 @@ export default function AdminPage() {
                 <li key={c.chunk_index}>
                   <strong>Chunk {c.chunk_index + 1}</strong>
                   {c.page_number != null && <> · p.{c.page_number}</>}
-                  {c.section_title ? ` · ${c.section_title}` : ""}
+                  {(c.section_path ?? c.section_title)
+                    ? ` · ${c.section_path ?? c.section_title}`
+                    : ""}
                   {" · "}
                   {c.has_embedding ? "embedded ✓" : "no embedding"}
                   <p>{c.content}</p>

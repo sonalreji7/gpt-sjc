@@ -71,7 +71,11 @@ def main() -> int:
         allowed_path_prefixes=prefixes,
         allow_subdomains=False,
     )
-    fetcher = Fetcher(policy)
+    fetcher = Fetcher(
+        policy,
+        timeout=settings.crawl_timeout_seconds,
+        retries=settings.crawl_retries,
+    )
     robots = RobotsCache(
         fetch_text=_http_get_text,
         user_agent="GPT-Sjc-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)",
@@ -79,8 +83,10 @@ def main() -> int:
     )
 
     ingest_pdf = None
+    ingest_html = None
+    job_sink = None
     if not args.dry_run:
-        from app.db.models import SourceType
+        from app.db.models import IngestionJob, JobStatus, JobType, SourceType
         from app.db.repositories import build_repository
         from app.services.ingestion import IngestionService
         from app.services.storage import build_storage
@@ -96,14 +102,46 @@ def main() -> int:
         )
 
         def ingest_pdf(*, data: bytes, filename: str, title: str, source_url: str | None):
-            result = service.ingest_pdf(
+            return service.ingest_pdf(
                 data=data,
                 filename=filename,
                 title=title,
                 source_type=SourceType.CRAWL,
                 source_url=source_url,
             )
-            return result.document.id
+
+        def ingest_html(*, data: bytes, url: str):
+            return service.ingest_html(data=data, url=url)
+
+        def job_sink(result) -> str | None:
+            """Persist crawl history (§12): one ingestion_jobs row per run."""
+            status = (
+                JobStatus.FAILED
+                if result.failed and not (
+                    result.pdfs_ingested or result.html_ingested or result.pages_visited
+                )
+                else JobStatus.SUCCEEDED
+            )
+            job = repo.create_job(
+                IngestionJob(
+                    job_type=JobType.CRAWL,
+                    status=status,
+                    details={
+                        "seeds": result.seeds,
+                        "pages_visited": result.pages_visited,
+                        "pdfs_ingested": result.pdfs_ingested,
+                        "html_ingested": result.html_ingested,
+                        "unchanged": result.unchanged,
+                        "blocked_by_robots": result.blocked_by_robots,
+                        "sitemap_urls_discovered": result.sitemap_urls_discovered,
+                        "error_kinds": result.error_kinds,
+                        "errors": result.errors[:50],
+                        "ingested_document_ids": result.ingested_document_ids,
+                    },
+                    error_message="; ".join(result.errors[:3]) or None,
+                )
+            )
+            return str(job.id)
 
     result = run_crawl(
         seeds=seeds,
@@ -111,16 +149,24 @@ def main() -> int:
         fetcher=fetcher,
         robots=robots,
         ingest_pdf=ingest_pdf,
+        ingest_html=ingest_html,
         config=CrawlConfig(
             max_pages=settings.crawl_max_pages,
             max_depth=settings.crawl_max_depth,
             delay_seconds=settings.crawl_delay_seconds,
+            use_sitemap=settings.crawl_use_sitemap,
+            ingest_html_pages=settings.crawl_ingest_html,
         ),
+        job_sink=job_sink,
+        fetch_text=_http_get_text,
     )
     print(json.dumps(result.__dict__, indent=2, default=str))
-    if not args.dry_run and result.pdfs_ingested:
-        print(f"\n{result.pdfs_ingested} document(s) ingested as PENDING — "
-              "review and approve them in the admin dashboard (/admin).")
+    ingested_total = result.pdfs_ingested + result.html_ingested
+    if not args.dry_run and ingested_total:
+        print(f"\n{ingested_total} document(s) ingested as PENDING "
+              f"({result.pdfs_ingested} PDF, {result.html_ingested} HTML; "
+              f"{result.unchanged} unchanged) — review and approve them in "
+              "the admin dashboard (/admin).")
     return 0
 
 

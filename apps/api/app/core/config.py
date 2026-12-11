@@ -73,6 +73,14 @@ class Settings(BaseSettings):
     crawl_max_pages: int = Field(default=200, ge=1)
     crawl_max_depth: int = Field(default=3, ge=0)
     crawl_delay_seconds: float = Field(default=1.0, ge=0.0)
+    crawl_timeout_seconds: float = Field(default=30.0, gt=0)
+    crawl_retries: int = Field(default=2, ge=0)
+    crawl_use_sitemap: bool = True
+    crawl_ingest_html: bool = True
+    # Bounded live verification for time-sensitive queries (§7). Off by
+    # default: enabling it lets /api/ask re-check allowlisted sources.
+    live_check_enabled: bool = False
+    live_check_max_age_seconds: int = Field(default=3600, ge=0)
 
     # Upload limits
     max_upload_bytes: int = Field(default=25 * 1024 * 1024, ge=1)

@@ -1,0 +1,85 @@
+{
+  "description": "CLEARLY SYNTHETIC fixture corpus for offline evaluation only. Fictional 'Example College Baumster' (NOT St. Joseph's College, Devagiri). All URLs are https://example.invalid/... (RFC 2606 reserved, never resolvable). All dates/timings are invented fixture values used only to test retrieval/citation/classification mechanics. NEVER ingest into production, NEVER present as real college facts. The runner seeds these in-memory offline, or under a '[eval] SYNTHETIC' title live and archives afterwards.",
+  "documents": [
+    {
+      "id": "admissions-pdf",
+      "format": "pdf",
+      "title": "Admissions Notice 2026",
+      "category": "admissions",
+      "published_at": "2026-01-10T00:00:00+00:00",
+      "pages": [
+        "Admissions are open for the academic year 2026-27. Applicants must submit the online application form before the last date. Eligibility requires a pass in the qualifying examination with the prescribed minimum marks.",
+        "Documents required at admission: mark list, transfer certificate, conduct certificate, and four passport-size photographs. The examination notification for the odd semester will be published on the college notice board."
+      ]
+    },
+    {
+      "id": "examinations-pdf",
+      "format": "pdf",
+      "title": "Examination Guidelines",
+      "category": "examinations",
+      "published_at": "2026-02-01T00:00:00+00:00",
+      "pages": [
+        "Hall tickets for examinations can be downloaded from the student portal. Students must carry the hall ticket to the examination hall. Examination timetables are published on the student portal under the Examinations menu.",
+        "Revaluation applications must be submitted within 10 days from the publication of results. The revaluation fee details are available with the examination application form."
+      ]
+    },
+    {
+      "id": "regulations-pdf",
+      "format": "pdf",
+      "title": "Academic Regulations and Syllabi",
+      "category": "syllabus",
+      "published_at": "2025-06-01T00:00:00+00:00",
+      "pages": [
+        "A student must earn a minimum of 120 credits to complete the programme under this regulation. The Department of Computer Science offers B.Sc Computer Science and MCA programmes. The Department of Commerce offers B.Com and M.Com programmes.",
+        "A student must secure a minimum attendance of 75% to appear for the end-semester examination. Condonation of attendance is governed by the regulation clauses on attendance."
+      ]
+    },
+    {
+      "id": "facilities-pdf",
+      "format": "pdf",
+      "title": "Campus Facilities and Library",
+      "category": "general",
+      "published_at": "2026-03-01T00:00:00+00:00",
+      "pages": [
+        "The Central Library working hours are 9:00 AM to 6:00 PM on working days. Students must produce their identity card to borrow books from the library.",
+        "The Computer Laboratories are located in Block B and are open from 9:30 AM to 4:30 PM. The college office hours are 10:00 AM to 4:00 PM on working days."
+      ]
+    },
+    {
+      "id": "departments-html",
+      "format": "html",
+      "title": "Departments and Programmes",
+      "category": "syllabus",
+      "url": "https://example.invalid/departments",
+      "published_at": "2026-01-20T00:00:00+00:00",
+      "html": "<!DOCTYPE html><html lang=\"en\"><head><title>Departments and Programmes</title><meta property=\"article:published_time\" content=\"2026-01-20T00:00:00+00:00\"></head><body><h1>Departments and Programmes</h1><h2>Department of English</h2><p>The Department of English offers B.A. English and M.A. English programmes.</p><h2>Department of Computer Science</h2><p>The Department of Computer Science offers B.Sc Computer Science and MCA programmes.</p><h2>Programmes Offered</h2><p>Programmes offered include B.Sc Computer Science, B.Com, B.A. English, MCA, and M.Com.</p></body></html>"
+    },
+    {
+      "id": "about-html",
+      "format": "html",
+      "title": "About Example College Baumster",
+      "category": "general",
+      "url": "https://example.invalid/about",
+      "published_at": "2025-01-05T00:00:00+00:00",
+      "html": "<!DOCTYPE html><html lang=\"en\"><head><title>About Example College Baumster</title><meta property=\"article:published_time\" content=\"2025-01-05T00:00:00+00:00\"></head><body><h1>About Example College Baumster</h1><h2>History</h2><p>Example College Baumster was established in 1975 as a fictional teaching institution for evaluation fixtures.</p><h2>Location</h2><p>The college is located at Devagiri in this synthetic fixture.</p></body></html>"
+    },
+    {
+      "id": "latest-notices-html",
+      "format": "html",
+      "title": "Latest Notices",
+      "category": "notices",
+      "url": "https://example.invalid/notices/latest",
+      "published_at": "2026-11-01T00:00:00+00:00",
+      "html": "<!DOCTYPE html><html lang=\"en\"><head><title>Latest Notices</title><meta property=\"article:published_time\" content=\"2026-11-01T00:00:00+00:00\"></head><body><h1>Latest Notices</h1><h2>Examination Notice</h2><p>The latest notice announces that the odd semester examinations will begin soon. Students should check the notice board for the detailed timetable.</p><h2>Library Notice</h2><p>The Central Library timings are 8:00 AM to 7:00 PM as per this synthetic circular.</p></body></html>"
+    },
+    {
+      "id": "library-2024-html",
+      "format": "html",
+      "title": "Library Timings Circular 2024",
+      "category": "notices",
+      "url": "https://example.invalid/notices/library-2024",
+      "published_at": "2024-01-15T00:00:00+00:00",
+      "html": "<!DOCTYPE html><html lang=\"en\"><head><title>Library Timings Circular 2024</title><meta property=\"article:published_time\" content=\"2024-01-15T00:00:00+00:00\"></head><body><h1>Library Timings Circular 2024</h1><p>The Central Library timings in this outdated 2024 circular were 9:00 AM to 5:00 PM.</p></body></html>"
+    }
+  ]
+}

@@ -1,19 +1,21 @@
 """Unified ingestion tests: HTML extraction + URL versioning (offline)."""
 
 import pytest
+from ingestion.embeddings.provider import FakeEmbeddingProvider
+from ingestion.parsers.html_parser import HtmlValidationError, parse_html_bytes
 
 from app.core.config import Settings
 from app.db.models import DocumentStatus, SourceType
 from app.db.repositories import InMemoryRepository
 from app.services.ingestion import IngestionService, source_url_key
 from app.services.storage import MemoryStorage
-from ingestion.embeddings.provider import FakeEmbeddingProvider
-from ingestion.parsers.html_parser import HtmlValidationError, parse_html_bytes
 
 PAGE_V1 = b"""
 <html lang="en"><head><title>Admissions 2026-27</title>
 <meta property="article:published_time" content="2026-01-15T09:00:00+05:30">
-<script type="application/ld+json">{"@type":"Article","dateModified":"2026-02-01T10:00:00+05:30"}</script>
+<script type="application/ld+json">
+{"@type":"Article","dateModified":"2026-02-01T10:00:00+05:30"}
+</script>
 </head><body>
 <nav>Home | Login | Student Portal</nav>
 <header>College header junk</header>
@@ -62,11 +64,14 @@ def test_html_parser_extracts_sections_and_dates_drops_boilerplate():
 
 def test_html_parser_rejects_empty_shell():
     with pytest.raises(HtmlValidationError):
-        parse_html_bytes(b"<html><head><title>x</title></head><body><script>1</script></body></html>")
+        parse_html_bytes(
+            b"<html><head><title>x</title></head><body><script>1</script></body></html>"
+        )
 
 
 def test_source_url_key_strips_fragment_and_query_noise():
-    assert source_url_key("https://College.Example/a/b.pdf#frag") == "https://college.example/a/b.pdf"
+    key = source_url_key("https://College.Example/a/b.pdf#frag")
+    assert key == "https://college.example/a/b.pdf"
     assert source_url_key("https://college.example/a?x=1") == "https://college.example/a?x=1"
     assert source_url_key(None) is None
     assert source_url_key("not-a-url") is None
@@ -92,7 +97,10 @@ def test_ingest_html_pending_with_sections_and_dates():
     # Pending must not be searchable via answer service path (repo guard):
     from app.services.retrieval import RetrievalService
 
-    hits = RetrievalService(repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024)).search(
+    svc_r = RetrievalService(
+        repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024)
+    )
+    hits = svc_r.search(
         "admission eligibility", top_k=5
     )
     assert hits == []

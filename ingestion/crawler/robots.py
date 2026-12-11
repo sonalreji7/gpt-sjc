@@ -118,6 +118,7 @@ class RobotsCache:
         self._user_agent = user_agent
         self._strict = strict
         self._cache: dict[str, RobotsRules | None] = {}
+        self._sitemaps: dict[str, list[str]] = {}
 
     def rules_for(self, url: str) -> RobotsRules | None:
         parsed = urlparse(url)
@@ -142,3 +143,27 @@ class RobotsCache:
         if rules is None:
             return False
         return rules.is_allowed(urlparse(url).path or "/")
+
+    def crawl_delay_for(self, url: str) -> float | None:
+        """Robots.txt Crawl-delay for this host's agent group, if any."""
+        rules = self.rules_for(url)
+        return rules.crawl_delay if rules is not None else None
+
+    def sitemaps_for(self, url: str) -> list[str]:
+        """`Sitemap:` URLs advertised in this host's robots.txt."""
+        parsed = urlparse(url)
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        if origin in self._sitemaps:
+            return list(self._sitemaps[origin])
+        try:
+            text = self._fetch_text(f"{origin}/robots.txt")
+        except Exception:  # noqa: BLE001 - discovery is best-effort
+            text = None
+        urls: list[str] = []
+        if text:
+            for line in text.splitlines():
+                key, _, value = line.partition(":")
+                if key.strip().lower() == "sitemap" and value.strip():
+                    urls.append(value.strip())
+        self._sitemaps[origin] = urls
+        return list(urls)

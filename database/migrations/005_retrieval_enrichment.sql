@@ -6,8 +6,20 @@
 --   second round-trip. Filters unchanged: approved + current only.
 --
 -- Rollback: re-run 002 (then 003) function definitions.
+--
+-- NOTE (42P13 fix): Postgres forbids CREATE OR REPLACE from changing the
+-- OUT-parameter (return-table) type of an existing function. 002's
+-- versions return 12 columns; these return 16. So each function must be
+-- DROPped first. The DROPs are IF EXISTS + signature-exact, making this
+-- migration idempotent and safe to re-run in any state:
+--   * fresh DB (002 applied)      -> drops 002's shape, creates 005's
+--   * 005 already applied          -> drops 005's shape, recreates it
+--   * functions never existed      -> no-op DROP, then CREATE
 
-create or replace function public.match_document_contents(
+drop function if exists public.match_document_contents(vector, int, text);
+drop function if exists public.search_document_contents_fts(text, int, text);
+
+create function public.match_document_contents(
     query_embedding vector(1024),
     match_count     int default 10,
     match_category  text default null
@@ -60,7 +72,7 @@ as $$
     limit greatest(match_count, 1);
 $$;
 
-create or replace function public.search_document_contents_fts(
+create function public.search_document_contents_fts(
     search_query    text,
     match_count     int default 10,
     match_category  text default null
