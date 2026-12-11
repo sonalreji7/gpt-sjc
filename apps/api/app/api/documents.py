@@ -15,7 +15,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from ingestion.embeddings.provider import EmbeddingProvider
 from ingestion.parsers.validation import PdfValidationError
 from pydantic import BaseModel, Field
@@ -29,7 +29,7 @@ from app.api.deps import (
 )
 from app.core.config import Settings
 from app.core.exceptions import AppError, ConflictError
-from app.db.models import Document, DocumentStatus, SourceType
+from app.db.models import AuditLog, Document, DocumentStatus, SourceType
 from app.db.repositories import Repository
 from app.services.ingestion import IngestionService
 from app.services.storage import Storage
@@ -180,6 +180,7 @@ def list_chunks(
 def review_document(
     document_id: uuid.UUID,
     payload: ReviewRequest,
+    request: Request,
     repo: Repository = Depends(get_repository),
 ) -> DocumentOut:
     doc = repo.get_document(document_id)
@@ -209,6 +210,27 @@ def review_document(
 
     doc.reviewed_at = datetime.now(UTC)
     updated = repo.update_document(doc)
+    # Audit every administrative review decision with the verified actor
+    # (M11). actor_id stays null unless the identity carries a UUID;
+    # the human-readable identifier is preserved in details either way.
+    identity = getattr(request.state, "admin_identity", None)
+    actor_kind = getattr(identity, "kind", "unconfigured-local")
+    actor_label = getattr(identity, "identifier", "local-dev")
+    try:
+        repo.add_audit_log(
+            AuditLog(
+                action=f"document.{action}",
+                document_id=document_id,
+                details={
+                    "actor_kind": actor_kind,
+                    "actor": actor_label,
+                    "new_status": str(getattr(updated.status, "value", updated.status)),
+                    "category": updated.category,
+                },
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 - audit must never break the action
+        logger.warning("Audit log write failed for document %s: %s", document_id, exc)
     logger.info("Document %s reviewed: action=%s -> status=%s", document_id, action, updated.status)
     return _to_out(updated)
 

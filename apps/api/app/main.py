@@ -17,6 +17,7 @@ from app.api import ask, documents, health, jobs, search
 from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.core.logging import configure_logging
+from app.core.security import RateLimitMiddleware, SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,17 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+    )
+    # M11 hardening: security headers on every response + per-client
+    # rate limiting on public ask/upload endpoints (protects free-tier
+    # provider quotas; 429 + Retry-After when exceeded).
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(
+        RateLimitMiddleware,
+        ask_per_minute=settings.rate_limit_ask_per_minute,
+        ask_burst=settings.rate_limit_ask_burst,
+        upload_per_minute=settings.rate_limit_upload_per_minute,
+        upload_burst=settings.rate_limit_upload_burst,
     )
 
     @app.exception_handler(AppError)

@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     # Calibrated conservatively from evaluation/ runs — see M6 record.
     min_semantic_score: float = Field(default=0.60, ge=0.0, le=1.0)
 
+    # Rate limiting (M11): per-client token buckets on POST /api/ask and
+    # POST /api/documents. Generous by default; raise for launch traffic.
+    rate_limit_ask_per_minute: float = Field(default=30.0, gt=0)
+    rate_limit_ask_burst: int = Field(default=30, ge=1)
+    rate_limit_upload_per_minute: float = Field(default=10.0, gt=0)
+    rate_limit_upload_burst: int = Field(default=10, ge=1)
+
     # Crawler (M9). Empty hosts = crawler refuses to run (safe default):
     # set CRAWL_ALLOWED_HOSTS to the college's verified official domain(s)
     # only after confirming them with the institution. Comma-separated.
