@@ -31,7 +31,9 @@ class SourceType(StrEnum):
 class JobType(StrEnum):
     CRAWL = "crawl"
     PDF_PARSE = "pdf_parse"
+    HTML_PARSE = "html_parse"
     EMBED = "embed"
+    LIVE_CHECK = "live_check"
 
 
 class JobStatus(StrEnum):
@@ -62,6 +64,16 @@ class Document(_Base):
     reviewed_at: datetime | None = None
     version: int = 1
     is_current: bool = True
+    # Versioning / freshness (migration 004): stable URL identity, supersede
+    # chain, last-crawled / last-live-verified stamps. Dates are only ever
+    # set when the source actually provides them — never invented.
+    source_url_key: str | None = None
+    department: str | None = None
+    last_checked_at: datetime | None = None
+    last_verified_at: datetime | None = None
+    last_modified_at: datetime | None = None
+    supersedes_id: uuid.UUID | None = None
+    superseded_by_id: uuid.UUID | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -70,6 +82,7 @@ class DocumentContent(_Base):
     document_id: uuid.UUID
     page_number: int | None = None
     section_title: str | None = None
+    section_path: str | None = None
     content: str
     chunk_index: int
     embedding: list[float] | None = None
@@ -114,6 +127,9 @@ class RetrievedChunk(_Base):
     category: str | None = None
     page_number: int | None = None
     section_title: str | None = None
+    section_path: str | None = None
+    published_at: datetime | None = None
+    last_verified_at: datetime | None = None
     content: str
     chunk_index: int = 0
     semantic_score: float | None = None

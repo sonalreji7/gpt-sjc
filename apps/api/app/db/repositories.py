@@ -54,6 +54,9 @@ class Repository(Protocol):
     ) -> list[Document]: ...
     def update_document(self, document: Document) -> Document: ...
     def archive_document(self, document_id: uuid.UUID) -> Document | None: ...
+    # -- versioning (§4): stable URL identity + version chains -------------
+    def get_document_by_url_key(self, source_url_key: str) -> Document | None: ...
+    def list_document_versions(self, document_id: uuid.UUID) -> list[Document]: ...
 
     # -- chunks --------------------------------------------------------------
     def add_contents(self, contents: list[DocumentContent]) -> list[DocumentContent]: ...
@@ -147,6 +150,39 @@ class InMemoryRepository:
         doc.is_current = False
         return self.update_document(doc)
 
+    def get_document_by_url_key(self, source_url_key: str) -> Document | None:
+        for doc in self._documents.values():
+            if (
+                doc.source_url_key == source_url_key
+                and doc.is_current
+                and doc.status != DocumentStatus.ARCHIVED
+            ):
+                return doc
+        return None
+
+    def list_document_versions(self, document_id: uuid.UUID) -> list[Document]:
+        """Full version chain containing `document_id`, oldest first."""
+        doc = self._documents.get(document_id)
+        if doc is None:
+            return []
+        # Walk to the root, then forward via superseded_by links.
+        root = doc
+        seen: set[uuid.UUID] = set()
+        while root.supersedes_id and root.supersedes_id in self._documents and root.id not in seen:
+            seen.add(root.id)
+            root = self._documents[root.supersedes_id]
+        chain = [root]
+        seen = {root.id}
+        current = root
+        while current.superseded_by_id and current.superseded_by_id in self._documents:
+            nxt = self._documents[current.superseded_by_id]
+            if nxt.id in seen:
+                break
+            chain.append(nxt)
+            seen.add(nxt.id)
+            current = nxt
+        return chain
+
     # -- chunks ----------------------------------------------------------------
     def add_contents(self, contents: list[DocumentContent]) -> list[DocumentContent]:
         seen_indexes: set[tuple[uuid.UUID, int]] = {
@@ -194,6 +230,9 @@ class InMemoryRepository:
             category=doc.category,
             page_number=chunk.page_number,
             section_title=chunk.section_title,
+            section_path=chunk.section_path,
+            published_at=doc.published_at,
+            last_verified_at=doc.last_verified_at,
             content=chunk.content,
             chunk_index=chunk.chunk_index,
             semantic_score=score,
@@ -384,6 +423,44 @@ class SupabaseRepository:
         doc.is_current = False
         return self.update_document(doc)
 
+    def get_document_by_url_key(self, source_url_key: str) -> Document | None:
+        result = (
+            self._client.table("documents")
+            .select("*")
+            .eq("source_url_key", source_url_key)
+            .eq("is_current", True)
+            .neq("status", DocumentStatus.ARCHIVED.value)
+            .maybe_single()
+            .execute()
+        )
+        if result is None or not getattr(result, "data", None):
+            return None
+        return self._to_document(result.data)
+
+    def list_document_versions(self, document_id: uuid.UUID) -> list[Document]:
+        """Full version chain containing `document_id`, oldest first."""
+        doc = self.get_document(document_id)
+        if doc is None:
+            return []
+        root = doc
+        seen: set[uuid.UUID] = {root.id}
+        while root.supersedes_id:
+            parent = self.get_document(root.supersedes_id)
+            if parent is None or parent.id in seen:
+                break
+            seen.add(parent.id)
+            root = parent
+        chain = [root]
+        current = root
+        while current.superseded_by_id:
+            nxt = self.get_document(current.superseded_by_id)
+            if nxt is None or nxt.id in seen:
+                break
+            seen.add(nxt.id)
+            chain.append(nxt)
+            current = nxt
+        return chain
+
     # -- chunks -------------------------------------------------------------------
     def add_contents(self, contents: list[DocumentContent]) -> list[DocumentContent]:
         if not contents:
@@ -424,6 +501,9 @@ class SupabaseRepository:
             category=row.get("category"),
             page_number=row.get("page_number"),
             section_title=row.get("section_title"),
+            section_path=row.get("section_path"),
+            published_at=row.get("published_at"),
+            last_verified_at=row.get("last_verified_at"),
             content=row.get("content") or "",
             chunk_index=row.get("chunk_index") or 0,
         )

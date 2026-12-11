@@ -34,6 +34,8 @@ class Chunk:
     chunk_index: int
     chunk_size: int
     chunk_overlap: int
+    section_title: str | None = None
+    section_path: str | None = None
 
 
 def _normalise(text: str) -> str:
@@ -67,6 +69,42 @@ def _pack_sentences(sentences: list[str], max_chars: int, min_overlap_chars: int
 
     if current:
         chunks.append(" ".join(current))
+    return chunks
+
+
+def chunk_sections(
+    sections: list,
+    document_id: uuid.UUID,
+    *,
+    max_chars: int = 1200,
+    overlap_chars: int = 200,
+) -> list[Chunk]:
+    """Chunk HTML sections (heading-aware; preserves section citations).
+
+    Accepts objects with ``heading`` / ``heading_path`` / ``text`` attributes
+    (``ingestion.parsers.html_parser.ParsedSection``). Never merges across
+    sections, so every chunk keeps an exact heading citation.
+    """
+    chunks: list[Chunk] = []
+    index = 0
+    for section in sections:
+        text = _normalise(getattr(section, "text", "") or "")
+        if not text:
+            continue
+        for piece in _pack_sentences(_sentences(text), max_chars, overlap_chars):
+            chunks.append(
+                Chunk(
+                    document_id=document_id,
+                    page_number=None,
+                    content=piece,
+                    chunk_index=index,
+                    chunk_size=len(piece),
+                    chunk_overlap=overlap_chars,
+                    section_title=getattr(section, "heading", None),
+                    section_path=getattr(section, "heading_path", None),
+                )
+            )
+            index += 1
     return chunks
 
 
