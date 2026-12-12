@@ -196,6 +196,15 @@ def review_document(
             )
         doc.status = DocumentStatus.APPROVED
         doc.is_current = True
+        # Approving a superseding version retires its prior from the live
+        # set: the partial unique index allows only one current row per
+        # source_url_key, so demote first (order matters in live Supabase).
+        prior_id = doc.supersedes_id
+        if prior_id is not None:
+            prior = repo.get_document(prior_id)
+            if prior is not None and prior.is_current:
+                prior.is_current = False
+                repo.update_document(prior)
         if payload.category:
             doc.category = payload.category
         if payload.published_at:

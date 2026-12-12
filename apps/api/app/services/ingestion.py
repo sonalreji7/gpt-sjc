@@ -159,7 +159,7 @@ class IngestionService:
             self._fail_job(job, f"validation failed ({exc.kind}): {exc}")
             raise IngestionError(str(exc)) from exc
 
-        parsed = parse_html_bytes(data)
+        parsed = parse_html_bytes(data, base_url=url)
         # Change detection keys on the extracted text, so cosmetic HTML
         # churn (whitespace, ads) does not mint spurious versions.
         content_hash = sha256_hex(parsed.full_text.encode("utf-8"))
@@ -272,6 +272,11 @@ class IngestionService:
                 ingested_by=actor_id,
                 version=(prior.version + 1) if prior else 1,
                 supersedes_id=prior.id if prior else None,
+                # A superseding version is not live until an admin approves
+                # it (review sets is_current=True and demotes the prior).
+                # Creating it current would collide with the still-current
+                # prior under documents_source_url_key_live_idx.
+                is_current=prior is None,
                 metadata=dict(extra_metadata),
             )
             document = self._repo.create_document(document)
@@ -281,7 +286,22 @@ class IngestionService:
                 raise IngestionError("document produced no text chunks")
 
             try:
-                vectors = self._embedder.embed_texts([c.content for c in chunks])
+                # Contextual embedding: title + section breadcrumb prefix so
+                # chunks whose body text is thin (dates, "[Image] evidence")
+                # still match queries about their document/heading. Stored
+                # content stays verbatim for citations; only the vector sees
+                # the prefix. PDF chunks have no section_path and embed
+                # title + content.
+                vectors = self._embedder.embed_texts(
+                    [
+                        "\n".join(
+                            p
+                            for p in (title, c.section_path, c.content)
+                            if p
+                        )
+                        for c in chunks
+                    ]
+                )
             except Exception as exc:  # noqa: BLE001
                 raise IngestionError(
                     "Embedding provider failed; check EMBEDDING_PROVIDER / GEMINI_API_KEY."

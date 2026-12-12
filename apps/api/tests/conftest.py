@@ -15,7 +15,7 @@ for _p in (str(_REPO_ROOT), str(Path(__file__).resolve().parents[1])):
         sys.path.insert(0, _p)
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.db.repositories import InMemoryRepository
 from app.main import create_app
 from app.services.storage import MemoryStorage
@@ -69,10 +69,19 @@ def client(repo: InMemoryRepository, storage: MemoryStorage) -> TestClient:
     # min_semantic_score=0: FakeEmbeddingProvider scores are non-semantic
     # (~0), so the calibrated production floor (0.60) must not apply here.
     # Floor behaviour itself is unit-tested directly in test_multilingual.py.
-    app.dependency_overrides[deps.get_app_settings] = lambda: Settings(
+    test_settings = Settings(
         app_env="local",
         embedding_provider="fake",
         storage_backend="memory",
+        admin_api_token="",
+        supabase_url="",
+        supabase_anon_key="",
+        supabase_service_role_key="",
         min_semantic_score=0.0,
     )
+    app.dependency_overrides[deps.get_app_settings] = lambda: test_settings
+    # require_admin depends on get_settings directly; without this override
+    # it reads the developer's real apps/api/.env (with ADMIN_API_TOKEN set)
+    # and every admin-guarded test route 401s.
+    app.dependency_overrides[get_settings] = lambda: test_settings
     return TestClient(app)

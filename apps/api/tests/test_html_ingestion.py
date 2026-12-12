@@ -62,6 +62,144 @@ def test_html_parser_extracts_sections_and_dates_drops_boilerplate():
     assert "alert" not in full               # script dropped
 
 
+# -- regression: Avada/WordPress notice pages (skip-stack + root scoping) ------
+
+AVADA_CHROME_LEAK = b"""
+<html><head><title>Notice</title></head><body>
+<div class="fusion-main-menu"><ul><li>Menu item</li></ul></div>
+<h1>Examinations</h1>
+<div class="post-content">
+  <p>The semester exam for Audit Course will be conducted on 27th March 2025.</p>
+</div>
+</body></html>
+"""
+
+AVADA_VOID_INPUT = b"""
+<html><head><title>Notice</title></head><body>
+<form><input type="text" name="s"><button>Go</button></form>
+<h1>Examinations</h1>
+<p>The semester exam for Audit Course will be conducted on 27th March 2025.</p>
+</body></html>
+"""
+
+AVADA_NESTED_NAV = b"""
+<html><head><title>Notice</title></head><body>
+<h1>Examinations</h1>
+<div class="post-content">
+  <div class="fusion-text">
+    <nav><div class="menu">Menu</div></nav>
+    <p>First real paragraph about the exam on 27th March 2025.</p>
+  </div>
+  <p>Second real paragraph: Semester 3 Audit Course.</p>
+</div>
+</body></html>
+"""
+
+AVADA_MULTI_ROOT = b"""
+<html><head><title>Notice</title></head><body>
+<div class="fusion-text">College tagline boilerplate</div>
+<h1>Examinations</h1>
+<div class="post-content">
+  <p>The semester exam for Audit Course will be conducted on 27th March 2025.</p>
+</div>
+</body></html>
+"""
+
+
+AVADA_H1_OUTSIDE_ROOT = b"""
+<html><head><title>Exam Notice</title></head><body>
+<h1>Audit Course Examination</h1>
+<div class="post-content">
+  <p><img src="/scan.jpg" alt="" width="699" height="989"></p>
+  <h3>Recent Posts</h3>
+  <p>November 25, 2026</p>
+</div>
+</body></html>
+"""
+
+
+def test_html_parser_pre_root_h1_cites_root_image_evidence():
+    # The <h1> sits outside post-content (pending stash), but it is the
+    # notice's title: the image-evidence section must cite it, not the
+    # first sidebar heading seen inside the root. Regression: evidence
+    # cited "Recent Posts" and audit queries missed entirely.
+    parsed = parse_html_bytes(
+        AVADA_H1_OUTSIDE_ROOT, base_url="https://college.example/notices/audit.html"
+    )
+    evidence = [s for s in parsed.sections if s.text.startswith("[Image]")]
+    assert len(evidence) == 1
+    assert evidence[0].heading == "Audit Course Examination"
+    assert evidence[0].heading_path == "Audit Course Examination"
+
+
+def test_html_parser_chrome_div_does_not_swallow_following_content():
+    # A chrome-class <div> opens a skipped subtree; its </div> must close
+    # it. Regression: the old counter only decremented for _SKIP_TAGS
+    # members, and <div> is not one — everything after the menu vanished.
+    parsed = parse_html_bytes(AVADA_CHROME_LEAK)
+    assert "Audit Course" in parsed.full_text
+    assert "Menu item" not in parsed.full_text
+
+
+def test_html_parser_void_input_does_not_swallow_following_content():
+    # <input> is void: HTMLParser emits no end tag, so it must never open
+    # a skipped subtree. Regression: a search form swallowed the page.
+    parsed = parse_html_bytes(AVADA_VOID_INPUT)
+    assert "Audit Course" in parsed.full_text
+
+
+def test_html_parser_nested_chrome_does_not_close_content_root_early():
+    # A <div> inside <nav> inside the content root must not decrement the
+    # root depth. Regression: the root closed early and trailing notice
+    # paragraphs were discarded.
+    parsed = parse_html_bytes(AVADA_NESTED_NAV)
+    assert "First real paragraph" in parsed.full_text
+    assert "Second real paragraph" in parsed.full_text
+    assert "Menu" not in parsed.full_text
+
+
+def test_html_parser_later_content_root_not_shadowed_by_header_one():
+    # Templates sprinkle root-class divs (e.g. fusion-text) in the header;
+    # the first must not lock scoping away from the real post body.
+    parsed = parse_html_bytes(AVADA_MULTI_ROOT)
+    assert "Audit Course" in parsed.full_text
+    assert "27th March 2025" in parsed.full_text
+
+
+# -- regression: image-only notice bodies --------------------------------------
+# Some official pages carry the entire notice as a scanned <img> inside the
+# content root (empty alt, no text nodes). The parser must surface it as a
+# citable visual-evidence section — never transcribed, never invented.
+
+IMAGE_ONLY_PAGE = b"""
+<html><head><title>Audit Course Supplementary Examination</title></head><body>
+<div class="post-content">
+  <h2>Audit Course Supplementary Examination</h2>
+  <p><img src="/wp-content/uploads/2025_Pashs_page-0001.jpg" alt="" width="699" height="989"></p>
+  <p><img src="/logo.png" alt="College logo" width="120" height="120"></p>
+</div>
+</body></html>
+"""
+
+
+def test_html_parser_image_only_notice_yields_evidence_section():
+    parsed = parse_html_bytes(
+        IMAGE_ONLY_PAGE, base_url="https://college.example/notices/audit.html"
+    )
+    evidence = [s for s in parsed.sections if s.text.startswith("[Image]")]
+    assert len(evidence) == 1
+    # Largest rendered image wins; URL resolved against the page URL.
+    assert "https://college.example/wp-content/uploads/2025_Pashs_page-0001.jpg" in evidence[0].text
+    # Small decorative images are not evidence.
+    assert "logo.png" not in parsed.full_text
+
+
+def test_html_parser_image_alt_text_quoted_when_present():
+    page = IMAGE_ONLY_PAGE.replace(b'alt=""', b'alt="Exam timetable scan"')
+    parsed = parse_html_bytes(page, base_url="https://college.example/notices/audit.html")
+    assert 'Image alt text: "Exam timetable scan"' in parsed.full_text
+
+
 def test_html_parser_rejects_empty_shell():
     with pytest.raises(HtmlValidationError):
         parse_html_bytes(
@@ -132,8 +270,13 @@ def test_changed_url_creates_pending_version_preserving_prior():
     assert doc2.version == 2
     assert doc2.supersedes_id == v1.id
     assert doc2.status == DocumentStatus.PENDING  # never auto-approved
+    # Regression (live Supabase 23505): a superseding version must not be
+    # created current — the still-live prior holds the url_key slot under
+    # documents_source_url_key_live_idx until approval promotes v2.
+    assert doc2.is_current is False
     prior = repo.get_document(v1.id)
     assert prior.status == DocumentStatus.APPROVED  # untouched
+    assert prior.is_current is True
     assert prior.superseded_by_id == doc2.id
     chain = repo.list_document_versions(doc2.id)
     assert [d.version for d in chain] == [1, 2]
