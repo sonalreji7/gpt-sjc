@@ -1,5 +1,5 @@
 /**
- * Admin API client (M8) — talks to FastAPI with the admin's Supabase JWT
+ * Admin API client — talks to FastAPI with the admin's Supabase JWT
  * (verified server-side) or, in local dev, an ADMIN_API_TOKEN entered on
  * the dashboard login (kept in memory only, never persisted).
  */

@@ -1,10 +1,13 @@
 "use client";
 
 /**
- * Admin dashboard (M8) — sign in with Supabase Auth (or a local
+ * Admin dashboard — sign in with Supabase Auth (or a local
  * ADMIN_API_TOKEN), then upload PDFs, preview extracted chunks, and
  * approve/reject/archive documents. Only approved documents are ever
  * visible to students or the chatbot.
+ *
+ * This route is intentionally not linked from the public UI; staff
+ * reach it by typing /admin directly.
  *
  * Security: the session access token is sent to FastAPI, which verifies
  * it server-side. The service-role key never exists in this bundle.

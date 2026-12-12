@@ -1,5 +1,5 @@
 /**
- * Supabase browser client (M8 admin dashboard).
+ * Supabase browser client (admin dashboard).
  *
  * Uses ONLY the anon/publishable key (public by design, protected by RLS).
  * The service-role key must never appear in frontend code — all privileged
