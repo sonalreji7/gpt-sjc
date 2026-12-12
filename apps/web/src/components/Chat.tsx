@@ -1,20 +1,22 @@
 "use client";
 
 /**
- * GPT-Sjc student chat (M7).
+ * GPT-Sjc student chat.
  *
- * Mobile-first, accessible chat over POST /api/ask. Answers render plain
- * text (the backend owns formatting; we never eval HTML from it), abstained
- * answers are shown distinctly, and every non-abstained answer lists its
+ * Mobile-first, accessible chat over POST /api/ask/stream (SSE). The
+ * assistant answer streams in chunk-by-chunk with a smooth reveal;
+ * abstained answers are shown distinctly, and every answer lists its
  * citations with document title + page so students can verify.
  *
  * No keys, no auth, no storage of questions beyond this tab's memory.
+ * The bot still replies in the student's own language (English,
+ * Malayalam, or Manglish) — only the interface strings are English.
  */
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
-import { askQuestion } from "@/lib/api";
+import { askQuestionStream } from "@/lib/api";
 import type { AskResponse, Citation } from "@/lib/api";
 
 interface Turn {
@@ -24,6 +26,7 @@ interface Turn {
   abstained?: boolean;
   citations?: Citation[];
   language?: AskResponse["language"];
+  streaming?: boolean;
 }
 
 const SUGGESTIONS = [
@@ -34,6 +37,38 @@ const SUGGESTIONS = [
 ];
 
 let nextId = 1;
+
+/** Reveals text progressively even if chunks arrive in bursts. */
+function useReveal(full: string, active: boolean): string {
+  const [shown, setShown] = useState(0);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const tick = () => {
+      setShown((prev) => {
+        if (prev >= full.length) return prev;
+        const remaining = full.length - prev;
+        // ~90 chars/sec floor, catch shorter bursts quickly
+        const step = Math.max(1, Math.ceil(remaining / 12));
+        return Math.min(full.length, prev + step);
+      });
+    };
+    const id = window.setInterval(tick, 16);
+    return () => window.clearInterval(id);
+  }, [full, active]);
+
+  useEffect(
+    () => () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    },
+    [],
+  );
+
+  // Once streaming ends, the full text shows immediately (derived, not
+  // synced through state — avoids setState-in-effect).
+  return active ? full.slice(0, shown) : full;
+}
 
 function CitationList({ citations }: { citations: Citation[] }) {
   if (citations.length === 0) return null;
@@ -65,6 +100,25 @@ function CitationList({ citations }: { citations: Citation[] }) {
   );
 }
 
+function AssistantBubble({ turn }: { turn: Turn }) {
+  const revealed = useReveal(turn.text, !!turn.streaming);
+  const isStreaming = !!turn.streaming;
+  return (
+    <div
+      className={`bubble bubble-assistant${turn.abstained ? " is-abstained" : ""}${
+        isStreaming ? " is-streaming" : ""
+      }`}
+    >
+      {turn.abstained && <p className="abstain-tag">No reliable source found</p>}
+      <p className="answer-text">
+        {revealed}
+        {isStreaming && <span className="stream-caret" aria-hidden="true" />}
+      </p>
+      {!isStreaming && turn.citations && <CitationList citations={turn.citations} />}
+    </div>
+  );
+}
+
 export default function Chat() {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -78,6 +132,10 @@ export default function Chat() {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
   }, [turns, busy]);
 
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
   async function submit(raw: string) {
     const q = raw.trim();
     if (!q || busy) return;
@@ -85,25 +143,69 @@ export default function Chat() {
     setQuestion("");
     setTurns((t) => [...t, { id: nextId++, role: "user", text: q }]);
     setBusy(true);
+
+    const assistantId = nextId++;
+    setTurns((t) => [
+      ...t,
+      { id: assistantId, role: "assistant", text: "", streaming: true },
+    ]);
+
     const controller = new AbortController();
     abortRef.current = controller;
+    let gotAny = false;
     try {
-      const res = await askQuestion(q, {}, controller.signal);
-      setTurns((t) => [
-        ...t,
-        {
-          id: nextId++,
-          role: "assistant",
-          text: res.answer,
-          abstained: res.abstained,
-          citations: res.citations,
-          language: res.language,
-        },
-      ]);
+      const res = await askQuestionStream(q, {}, controller.signal, (partial) => {
+        gotAny = true;
+        setTurns((t) =>
+          t.map((turn) =>
+            turn.id === assistantId
+              ? {
+                  ...turn,
+                  text: partial.answer,
+                  abstained: partial.abstained,
+                  citations: partial.citations,
+                  language: partial.language,
+                  streaming: true,
+                }
+              : turn,
+          ),
+        );
+      });
+      setTurns((t) =>
+        t.map((turn) =>
+          turn.id === assistantId
+            ? {
+                ...turn,
+                text: res.answer,
+                abstained: res.abstained,
+                citations: res.citations,
+                language: res.language,
+                streaming: false,
+              }
+            : turn,
+        ),
+      );
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setError(
-          "I couldn't reach the helpdesk just now. Please try again in a moment.",
+          gotAny
+            ? "The answer was interrupted. Please try again."
+            : "I couldn't reach the helpdesk just now. Please try again in a moment.",
+        );
+        if (!gotAny) {
+          setTurns((t) => t.filter((turn) => turn.id !== assistantId));
+        } else {
+          setTurns((t) =>
+            t.map((turn) =>
+              turn.id === assistantId ? { ...turn, streaming: false } : turn,
+            ),
+          );
+        }
+      } else {
+         setTurns((t) =>
+          t.map((turn) =>
+            turn.id === assistantId ? { ...turn, streaming: false } : turn,
+          ),
         );
       }
     } finally {
@@ -153,21 +255,17 @@ export default function Chat() {
               <p>{turn.text}</p>
             </div>
           ) : (
-            <div
-              key={turn.id}
-              className={`bubble bubble-assistant${turn.abstained ? " is-abstained" : ""}`}
-            >
-              {turn.abstained && (
-                <p className="abstain-tag">No reliable source found</p>
-              )}
-              <p className="answer-text">{turn.text}</p>
-              {turn.citations && <CitationList citations={turn.citations} />}
-            </div>
+            <AssistantBubble key={turn.id} turn={turn} />
           ),
         )}
 
         {busy && (
-          <div className="bubble bubble-assistant" aria-label="Thinking">
+          <div className="bubble bubble-assistant thinking-bubble" aria-label="Thinking">
+            <span className="typing-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
             <p className="thinking">Checking approved documents…</p>
           </div>
         )}
