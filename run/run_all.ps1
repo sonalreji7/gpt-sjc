@@ -1,4 +1,4 @@
-# GPT-Sjc — start API + web together (native Windows).
+# GPT-SJC — start API + web together (native Windows).
 #   powershell -ExecutionPolicy Bypass -File run\run_all.ps1
 # API -> http://localhost:8000   Web -> http://localhost:3000
 # Ctrl+C stops both (jobs are closed when the window exits).
@@ -23,7 +23,7 @@ $webJob = Start-Job -ScriptBlock {
 } -ArgumentList $Root
 
 Write-Host ""
-Write-Host "GPT-Sjc is starting:"
+Write-Host "GPT-SJC is starting:"
 Write-Host "  Chat:  http://localhost:3000"
 Write-Host "  Admin: http://localhost:3000/admin"
 Write-Host "  API:   http://localhost:8000/health"
@@ -35,7 +35,7 @@ try {
         foreach ($job in @($apiJob, $webJob)) {
             if ($job.State -eq "Failed") {
                 Receive-Job $job -Keep | ForEach-Object { Write-Host $_ }
-                throw "A GPT-Sjc process failed. See output above."
+                throw "A GPT-SJC process failed. See output above."
             }
         }
     }

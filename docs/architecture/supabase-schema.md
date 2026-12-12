@@ -1,4 +1,4 @@
-# Supabase Database Schema for GPT-Sjc
+# Supabase Database Schema for GPT-SJC
 
 ## Overview
 Supabase PostgreSQL is the primary datastore. The schema must support:

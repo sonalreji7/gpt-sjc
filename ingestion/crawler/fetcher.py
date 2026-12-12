@@ -19,7 +19,7 @@ from ingestion.crawler.allowlist import CrawlPolicy, is_url_allowed
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_USER_AGENT = "GPT-Sjc-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)"
+DEFAULT_USER_AGENT = "GPT-SJC-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)"
 MAX_BYTES_DEFAULT = 25 * 1024 * 1024
 
 

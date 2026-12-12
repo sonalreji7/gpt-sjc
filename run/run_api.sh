@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPT-Sjc — start only the FastAPI backend (Linux / macOS / WSL2).
+# GPT-SJC — start only the FastAPI backend (Linux / macOS / WSL2).
 #   bash run/run_api.sh            # http://localhost:8000
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

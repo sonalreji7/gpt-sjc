@@ -1,5 +1,5 @@
 /**
- * Typed client for the GPT-Sjc FastAPI backend.
+ * Typed client for the GPT-SJC FastAPI backend.
  *
  * The backend base URL comes from NEXT_PUBLIC_API_URL (see .env.example).
  * It is a public URL only — never put secrets in it. All API keys and the

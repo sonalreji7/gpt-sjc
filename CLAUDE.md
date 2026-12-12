@@ -1,10 +1,10 @@
-# GPT-Sjc — Claude Code Instructions
+# GPT-SJC — Claude Code Instructions
 
 > **This file is the authoritative source for Claude Code behavior in this project.**
 > Do not rely on implicit context — reference CLAUDE.md for project conventions, rules, and decisions.
 
 ## Project Identity
-- **Name**: GPT-Sjc
+- **Name**: GPT-SJC
 - **Tagline**: Your campus. One answer.
 - **Malayalam tagline**: നിങ്ങളുടെ ക്യാമ്പസ്. എല്ലാ ഉത്തരങ്ങളും ഒരിടത്ത്.
 - **Type**: Intelligent multilingual college helpdesk chatbot

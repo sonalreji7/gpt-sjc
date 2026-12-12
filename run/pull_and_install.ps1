@@ -1,4 +1,4 @@
-# GPT-Sjc — one-command pull + install (Windows PowerShell).
+# GPT-SJC — one-command pull + install (Windows PowerShell).
 #
 # Mirrors run/pull_and_install.sh for native Windows:
 #   1. Clone the repo if needed, otherwise git pull the latest code
@@ -82,7 +82,7 @@ if (-not (Test-Path "apps\web\.env.local")) {
 
 Write-Host @"
 
-GPT-Sjc is installed.
+GPT-SJC is installed.
 
 Next steps:
   1. Fill REAL values in apps\api\.env:

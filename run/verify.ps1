@@ -1,4 +1,4 @@
-# GPT-Sjc — offline verification suite (native Windows, no keys/network).
+# GPT-SJC — offline verification suite (native Windows, no keys/network).
 #   powershell -ExecutionPolicy Bypass -File run\verify.ps1
 # Runs: pytest, ruff, migration invariant checker, web lint + typecheck.
 

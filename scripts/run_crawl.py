@@ -78,7 +78,7 @@ def main() -> int:
     )
     robots = RobotsCache(
         fetch_text=_http_get_text,
-        user_agent="GPT-Sjc-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)",
+        user_agent="GPT-SJC-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)",
         strict=True,
     )
 
@@ -177,7 +177,7 @@ def _http_get_text(url: str) -> str | None:
         with httpx.Client(timeout=30.0) as client:
             response = client.get(
                 url,
-                headers={"User-Agent": "GPT-Sjc-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)"},
+                headers={"User-Agent": "GPT-SJC-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)"},
             )
             if response.status_code >= 400:
                 return None

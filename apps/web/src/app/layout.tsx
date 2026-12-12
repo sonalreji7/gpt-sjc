@@ -23,7 +23,7 @@ try {
 `;
 
 export const metadata: Metadata = {
-  title: "GPT-Sjc — Your campus. One answer.",
+  title: "GPT-SJC — Your campus. One answer.",
   description:
     "An independent student-built helpdesk for St. Joseph's College (Autonomous), Devagiri. Answers cite approved college documents; when no source is found, it says so instead of guessing.",
 };
@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <header className="app-header">
             <div className="header-row">
               <div className="brand">
-                <h1>GPT-Sjc</h1>
+                <h1>GPT-SJC</h1>
                 <p className="tagline">Your campus. One answer.</p>
               </div>
               <ThemeToggle />

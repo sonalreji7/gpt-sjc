@@ -27,9 +27,9 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(
-        title="GPT-Sjc API",
+        title="GPT-SJC API",
         description=(
-            "Backend for GPT-Sjc, a student-built multilingual college "
+            "Backend for GPT-SJC, a student-built multilingual college "
             "helpdesk prototype. Not an official college service."
         ),
         version="0.1.0",

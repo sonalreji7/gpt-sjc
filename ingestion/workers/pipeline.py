@@ -64,7 +64,7 @@ class CrawlConfig:
     max_pages: int = 200
     max_depth: int = 3
     delay_seconds: float = 1.0  # politeness floor between requests
-    user_agent: str = "GPT-Sjc-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)"
+    user_agent: str = "GPT-SJC-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)"
     respect_robots_delay: bool = True  # honor robots.txt Crawl-delay when larger
     use_sitemap: bool = True
     ingest_html_pages: bool = True  # ingest HTML content, not just traverse it

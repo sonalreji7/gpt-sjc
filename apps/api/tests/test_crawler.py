@@ -21,14 +21,14 @@ Disallow: /private/
 Disallow: /tmp/*
 Allow: /tmp/public.html
 
-User-agent: GPT-Sjc-Crawler
+User-agent: GPT-SJC-Crawler
 Disallow: /admin/
 Crawl-delay: 2
 """
 
 
 def test_robots_specific_agent_wins():
-    rules = parse_robots(ROBOTS, "GPT-Sjc-Crawler/0.1")
+    rules = parse_robots(ROBOTS, "GPT-SJC-Crawler/0.1")
     assert rules.is_allowed("/admin/panel") is False
     assert rules.is_allowed("/notices/2026.pdf") is True
     assert rules.crawl_delay == 2.0
@@ -42,7 +42,7 @@ def test_robots_wildcard_fallback():
 
 
 def test_robots_cache_strict_on_fetch_failure():
-    cache = RobotsCache(lambda url: None, user_agent="GPT-Sjc-Crawler", strict=True)
+    cache = RobotsCache(lambda url: None, user_agent="GPT-SJC-Crawler", strict=True)
     assert cache.is_allowed("https://college.example/anything") is False
 
 
@@ -116,7 +116,7 @@ def test_crawl_loop_ingests_pdf_respects_robots_and_stays_pending():
     fetcher = Fetcher(POLICY, transport=_fake_transport(FAKE_SITE))
     robots = RobotsCache(
         lambda url: FAKE_ROBOTS if url.endswith("/robots.txt") else None,
-        user_agent="GPT-Sjc-Crawler",
+        user_agent="GPT-SJC-Crawler",
     )
     ingested: list[dict] = []
 
@@ -143,7 +143,7 @@ def test_crawl_loop_ingests_pdf_respects_robots_and_stays_pending():
 def test_crawl_refuses_without_allowlist():
     empty = CrawlPolicy(allowed_hosts=frozenset())
     fetcher = Fetcher(empty, transport=_fake_transport({}))
-    robots = RobotsCache(lambda url: "", user_agent="GPT-Sjc-Crawler")
+    robots = RobotsCache(lambda url: "", user_agent="GPT-SJC-Crawler")
     result = run_crawl(
         seeds=["https://college.example/"],
         policy=empty,

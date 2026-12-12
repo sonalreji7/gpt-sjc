@@ -1,4 +1,4 @@
-# GPT-Sjc — start only the FastAPI backend (native Windows).
+# GPT-SJC — start only the FastAPI backend (native Windows).
 #   powershell -ExecutionPolicy Bypass -File run\run_api.ps1
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ExtraArgs)
 

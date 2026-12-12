@@ -83,16 +83,16 @@ def test_fetcher_404_fails_fast_without_retries():
 
 def test_robots_crawl_delay_parsed_and_cache_exposes_it():
     rules = parse_robots(
-        "User-agent: GPT-Sjc-Crawler\nCrawl-delay: 7\nDisallow: /private/\n"
+        "User-agent: GPT-SJC-Crawler\nCrawl-delay: 7\nDisallow: /private/\n"
         "User-agent: *\nCrawl-delay: 2\n",
-        "GPT-Sjc-Crawler/0.1",
+        "GPT-SJC-Crawler/0.1",
     )
     assert rules.crawl_delay == 7.0
     cache = RobotsCache(
         fetch_text=lambda u: (
             "User-agent: *\nCrawl-delay: 3\n" if u.endswith("robots.txt") else None
         ),
-        user_agent="GPT-Sjc-Crawler/0.1",
+        user_agent="GPT-SJC-Crawler/0.1",
     )
     assert cache.crawl_delay_for("https://college.example/x") == 3.0
     assert cache.sitemaps_for("https://college.example/x") == []
@@ -104,7 +104,7 @@ def test_robots_sitemaps_advertised_in_robots_txt():
             "User-agent: *\nSitemap: https://college.example/sitemap.xml\n"
             if u.endswith("robots.txt") else None
         ),
-        user_agent="GPT-Sjc-Crawler/0.1",
+        user_agent="GPT-SJC-Crawler/0.1",
     )
     assert cache.sitemaps_for("https://college.example/") == [
         "https://college.example/sitemap.xml"
@@ -145,7 +145,7 @@ def test_full_loop_ingests_html_and_honors_crawl_delay():
     fetcher = Fetcher(POLICY, transport=_fake_transport)
     robots = RobotsCache(
         fetch_text=lambda u: ROBOTS if u.endswith("robots.txt") else None,
-        user_agent="GPT-Sjc-Crawler/0.1",
+        user_agent="GPT-SJC-Crawler/0.1",
     )
     result = run_crawl(
         seeds=["https://college.example/"],
@@ -176,7 +176,7 @@ def test_job_sink_persists_crawl_history():
         return "job-123"
 
     fetcher = Fetcher(POLICY, transport=_fake_transport)
-    robots = RobotsCache(fetch_text=lambda u: ROBOTS, user_agent="GPT-Sjc-Crawler/0.1")
+    robots = RobotsCache(fetch_text=lambda u: ROBOTS, user_agent="GPT-SJC-Crawler/0.1")
     result = run_crawl(
         seeds=["https://college.example/"],
         policy=POLICY,

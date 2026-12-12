@@ -1,4 +1,4 @@
-# GPT-Sjc API — production container (M10).
+# GPT-SJC API — production container (M10).
 #
 # Multi-stage, non-root, no secrets baked in: all configuration comes
 # from environment variables at runtime (see .env.example).

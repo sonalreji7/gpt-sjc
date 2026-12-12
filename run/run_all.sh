@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPT-Sjc — start API + web together (Linux / macOS / WSL2).
+# GPT-SJC — start API + web together (Linux / macOS / WSL2).
 #
 #   bash run/run_all.sh
 #
@@ -12,7 +12,7 @@ cd "$ROOT"
 
 cleanup() {
   echo ""
-  echo "Stopping GPT-Sjc…"
+  echo "Stopping GPT-SJC…"
   kill "${API_PID:-}" "${WEB_PID:-}" 2>/dev/null || true
   wait 2>/dev/null || true
 }
@@ -30,7 +30,7 @@ echo "==> Starting web (Next.js :3000)…"
 WEB_PID=$!
 
 echo ""
-echo "GPT-Sjc is starting:"
+echo "GPT-SJC is starting:"
 echo "  Chat:  http://localhost:3000"
 echo "  Admin: http://localhost:3000/admin   (dev-token sign-in: ADMIN_API_TOKEN from apps/api/.env)"
 echo "  API:   http://localhost:8000/health"

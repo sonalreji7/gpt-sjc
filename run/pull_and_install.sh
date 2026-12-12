@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPT-Sjc — one-command pull + install (Linux / macOS / WSL2).
+# GPT-SJC — one-command pull + install (Linux / macOS / WSL2).
 #
 # What it does:
 #   1. Clone the repo if needed, otherwise git pull the latest code
@@ -101,7 +101,7 @@ fi
 
 cat <<'EOF'
 
-✅ GPT-Sjc is installed.
+✅ GPT-SJC is installed.
 
 Next steps:
   1. Fill REAL values in apps/api/.env:

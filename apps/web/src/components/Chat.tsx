@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * GPT-Sjc student chat.
+ * GPT-SJC student chat.
  *
  * Mobile-first, accessible chat over POST /api/ask/stream (SSE). The
  * assistant answer streams in chunk-by-chunk with a smooth reveal;

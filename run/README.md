@@ -1,6 +1,6 @@
-# GPT-Sjc — `run/` : pull, install & launch scripts
+# GPT-SJC — `run/` : pull, install & launch scripts
 
-One-command helpers to get GPT-Sjc running on any machine.
+One-command helpers to get GPT-SJC running on any machine.
 Pick your OS — every script does the same four things:
 
 ```mermaid

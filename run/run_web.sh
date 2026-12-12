@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPT-Sjc — start only the Next.js web app (Linux / macOS / WSL2).
+# GPT-SJC — start only the Next.js web app (Linux / macOS / WSL2).
 #   bash run/run_web.sh            # http://localhost:3000
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

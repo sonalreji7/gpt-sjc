@@ -1,4 +1,4 @@
-# GPT-Sjc Deployment Runbook (M10)
+# GPT-SJC Deployment Runbook (M10)
 
 > **Status**: deployment artifacts ready; actual cloud provisioning needs
 > the project owner's accounts (Vercel / container host / Supabase). This

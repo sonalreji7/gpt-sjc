@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPT-Sjc — offline verification suite (no keys/network required).
+# GPT-SJC — offline verification suite (no keys/network required).
 #   bash run/verify.sh
 # Runs: pytest, ruff, migration invariant checker, web lint + typecheck.
 set -euo pipefail

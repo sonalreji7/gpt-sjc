@@ -1,4 +1,4 @@
--- GPT-Sjc seed / maintenance SQL (run manually in the Supabase SQL editor).
+-- GPT-SJC seed / maintenance SQL (run manually in the Supabase SQL editor).
 --
 -- This file is NOT a migration: it tunes the pgvector index for production
 -- document volumes. Flat exact search is fine for a small exhibition corpus;

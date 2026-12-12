@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 MAX_QUESTION_CHARS = 1000
 
-SYSTEM_PROMPT = """You are GPT-Sjc, an independent student-built helpdesk prototype
+SYSTEM_PROMPT = """You are GPT-SJC, an independent student-built helpdesk prototype
 for St. Joseph's College (Autonomous), Devagiri. You are NOT an official
 college service.
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎓 GPT-Sjc — Your campus. One answer.
+# 🎓 GPT-SJC — Your campus. One answer.
 
 ### നിങ്ങളുടെ ക്യാമ്പസ്. എല്ലാ ഉത്തരങ്ങളും ഒരിടത്ത്.
 
@@ -16,7 +16,7 @@ grounded answers, **always with sources**, in English · മലയാളം · M
 
 </div>
 
-> ⚠️ **Important notice:** GPT-Sjc is an **independent, student-built prototype**.
+> ⚠️ **Important notice:** GPT-SJC is an **independent, student-built prototype**.
 > It is **not** an official college service and claims no institutional endorsement.
 > It answers **only** from verified, admin-approved college documents — every factual
 > claim carries a verifiable citation, and when evidence is unavailable it
@@ -386,6 +386,6 @@ this system stores only admin/crawler-approved public documents for retrieval.
 
 <div align="center">
 
-**GPT-Sjc** · നിങ്ങളുടെ ക്യാമ്പസ്. എല്ലാ ഉത്തരങ്ങളും ഒരിടത്ത്. · *Your campus. One answer.*
+**GPT-SJC** · നിങ്ങളുടെ ക്യാമ്പസ്. എല്ലാ ഉത്തരങ്ങളും ഒരിടത്ത്. · *Your campus. One answer.*
 
 </div>

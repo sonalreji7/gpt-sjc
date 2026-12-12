@@ -1,4 +1,4 @@
-# GPT-Sjc — start only the Next.js web app (native Windows).
+# GPT-SJC — start only the Next.js web app (native Windows).
 #   powershell -ExecutionPolicy Bypass -File run\run_web.ps1
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ExtraArgs)
 

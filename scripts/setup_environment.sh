@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPT-Sjc environment setup.
+# GPT-SJC environment setup.
 #
 # Creates a Python venv with uv, installs the API's dev dependencies, and
 # copies .env.example to apps/api/.env if missing. Never commits secrets.
