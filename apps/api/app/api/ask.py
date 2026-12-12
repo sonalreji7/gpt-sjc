@@ -7,10 +7,13 @@ when evidence is absent the service abstains instead of guessing.
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
+from collections.abc import Iterator
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from ingestion.embeddings.provider import EmbeddingProvider
 from pydantic import BaseModel, Field
 
@@ -66,6 +69,10 @@ def ask(
     result = service.ask(
         payload.question, top_k=payload.top_k, category=payload.category
     )
+    return _to_out(result)
+
+
+def _to_out(result) -> AskResponse:
     return AskResponse(
         answer=result.answer,
         citations=[
@@ -83,4 +90,47 @@ def ask(
         abstained=result.abstained,
         evidence_used=result.evidence_used,
         language=result.language,
+    )
+
+
+@router.post("/stream")
+def ask_stream(
+    payload: AskRequest,
+    repo: Repository = Depends(get_repository),
+    embedder: EmbeddingProvider = Depends(get_embedding_dep),
+    llm: LLMProvider = Depends(get_llm_dep),
+    settings: Settings = Depends(get_app_settings),
+) -> StreamingResponse:
+    """SSE twin of POST /api/ask. Same grounding/abstention rules; the
+    answer text is delivered incrementally as ``data: {...}`` events
+    (AskResponse JSON), ending with a ``done`` event carrying done=true.
+    """
+    retrieval = RetrievalService(repository=repo, embedding_provider=embedder)
+    service = AnswerService(
+        retrieval=retrieval, llm=llm, min_semantic_score=settings.min_semantic_score
+    )
+
+    def events() -> Iterator[str]:
+        last = None
+        for partial in service.ask_stream(
+            payload.question, top_k=payload.top_k, category=payload.category
+        ):
+            out = _to_out(partial)
+            last = out
+            yield f"data: {out.model_dump_json()}\n\n"
+        if last is not None:
+            done = last.model_copy(update={"answer": last.answer})
+            yield (
+                "event: done\n"
+                f"data: {json.dumps({'done': True, 'abstained': done.abstained})}\n\n"
+            )
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
     )

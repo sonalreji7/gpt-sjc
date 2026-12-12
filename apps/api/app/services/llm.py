@@ -15,7 +15,9 @@ override them (prompt-injection defence, CLAUDE.md §Prompt Injection).
 
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import Iterator
 from typing import Protocol
 
 logger = logging.getLogger(__name__)
@@ -23,6 +25,12 @@ logger = logging.getLogger(__name__)
 
 class LLMProvider(Protocol):
     def generate(self, *, system: str, user: str) -> str: ...
+
+    def stream(
+        self, *, system: str, user: str
+    ) -> Iterator[str]:
+        """Yield answer text in small pieces (word-chunks as they arrive)."""
+        ...
 
 
 class FakeLLMProvider:
@@ -46,6 +54,13 @@ class FakeLLMProvider:
         if excerpt:
             return f"Based on the approved source: {excerpt[:200]} [1]"
         return "I could not find this in the approved documents yet. [1]"
+
+    def stream(self, *, system: str, user: str) -> Iterator[str]:
+        # Chunk the deterministic answer by words (each piece keeps its
+        # trailing space so plain concatenation rebuilds the answer);
+        # tests and any custom stub providers without native streaming
+        # inherit this behaviour.
+        yield from (w + " " for w in self.generate(system=system, user=user).split(" "))
 
 
 class GeminiLLMProvider:
@@ -93,6 +108,54 @@ class GeminiLLMProvider:
             return "".join(p.get("text", "") for p in parts).strip()
         except (KeyError, IndexError, TypeError) as exc:
             raise RuntimeError("Gemini response had no usable text") from exc
+
+    def stream(self, *, system: str, user: str) -> Iterator[str]:
+        """streamGenerateContent (SSE) — yields text as Gemini produces it."""
+        import httpx  # local import: heavy deps stay optional
+
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self._model}:streamGenerateContent?alt=sse"
+        )
+        payload = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {
+                "temperature": 0.2,
+                "maxOutputTokens": 1024,
+            },
+        }
+        try:
+            with httpx.Client(timeout=self._timeout) as client:
+                with client.stream(
+                    "POST", url, params={"key": self._api_key}, json=payload
+                ) as response:
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        body = line[len("data:") :].strip()
+                        if not body or body == "[DONE]":
+                            continue
+                        try:
+                            data = json.loads(body)
+                        except ValueError:
+                            continue
+                        try:
+                            parts = data["candidates"][0]["content"]["parts"]
+                        except (KeyError, IndexError, TypeError):
+                            continue
+                        for part in parts:
+                            text = part.get("text", "")
+                            if text:
+                                yield text
+        except httpx.HTTPStatusError as exc:
+            raise RuntimeError(
+                f"Gemini API error ({exc.response.status_code}): "
+                "check GEMINI_API_KEY and model configuration"
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise RuntimeError(f"Gemini request failed: {exc}") from exc
 
 
 def build_llm_provider(settings) -> LLMProvider:

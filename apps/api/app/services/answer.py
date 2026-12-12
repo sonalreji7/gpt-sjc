@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from app.db.models import RetrievedChunk
@@ -155,6 +156,100 @@ class AnswerService:
         ]
         return AnswerResult(
             answer=answer,
+            citations=citations,
+            evidence_used=len(evidence),
+            language=language,
+        )
+
+    def ask_stream(
+        self,
+        question: str,
+        *,
+        top_k: int = 5,
+        category: str | None = None,
+    ) -> Iterator[AnswerResult]:
+        """Streaming twin of :meth:`ask` — yields partial answers as the LLM
+        produces them, then one final result carrying citations.
+
+        Retrieval, the semantic floor, abstention, and prompt fencing are
+        identical to ``ask``; only delivery differs. Providers without a
+        native ``stream`` fall back to chunking their ``generate`` output
+        (see ``FakeLLMProvider``), so every provider stays usable here.
+        """
+        cleaned = _sanitize_question(question)
+        language = detect_language(cleaned)
+        if not cleaned:
+            yield AnswerResult(
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language
+            )
+            return
+
+        hits = self._retrieval.search(cleaned, top_k=top_k, category=category)
+        evidence = _filter_by_semantic_floor(
+            _evidence_documents(hits), self._min_semantic_score
+        )
+        if not evidence:
+            logger.info("Abstaining: no evidence for question (len=%d)", len(cleaned))
+            yield AnswerResult(
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language
+            )
+            return
+
+        citations = [
+            Citation(
+                index=i + 1,
+                document_id=h.document_id,
+                document_title=h.document_title,
+                source_url=h.source_url,
+                file_path=h.file_path,
+                category=h.category,
+                page_number=h.page_number,
+            )
+            for i, h in enumerate(evidence)
+        ]
+        user_prompt = self._build_user_prompt(cleaned, evidence, language=language)
+
+        # Providers yield raw text fragments (Gemini SSE parts include
+        # their own spacing; simple stubs chunk words with trailing
+        # spaces), so accumulation is plain concatenation.
+        stream_fn = getattr(self._llm, "stream", None)
+        accumulated = ""
+        try:
+            if callable(stream_fn):
+                pieces = stream_fn(system=SYSTEM_PROMPT, user=user_prompt)
+            else:
+                generated = self._llm.generate(system=SYSTEM_PROMPT, user=user_prompt)
+                pieces = iter(
+                    w + " " for w in generated.split(" ")
+                )
+            for piece in pieces:
+                if not piece:
+                    continue
+                accumulated += piece
+                yield AnswerResult(
+                    answer=accumulated,
+                    citations=citations,
+                    evidence_used=len(evidence),
+                    language=language,
+                )
+        except Exception as exc:  # noqa: BLE001 - degrade to abstain, never leak
+            logger.warning("LLM streaming failed, abstaining: %s", exc)
+            yield AnswerResult(
+                answer=ABSTAIN_MESSAGE,
+                abstained=True,
+                evidence_used=len(evidence),
+                language=language,
+            )
+            return
+
+        final = accumulated.strip()
+        if not final:
+            yield AnswerResult(
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language
+            )
+            return
+        yield AnswerResult(
+            answer=final,
             citations=citations,
             evidence_used=len(evidence),
             language=language,

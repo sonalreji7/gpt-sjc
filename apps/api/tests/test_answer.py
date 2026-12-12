@@ -102,3 +102,113 @@ def test_question_sanitized_and_capped(client: TestClient):
     )
     assert resp.status_code == 200
     assert resp.json()["answer"]
+
+
+# ----------------------------------------------------------------------
+# Streaming (SSE) twin of /api/ask
+# ----------------------------------------------------------------------
+
+
+def _parse_sse(text: str) -> list[dict]:
+    """Extract the JSON payloads from ``data:`` lines of an SSE body."""
+    import json
+
+    out = []
+    for line in text.splitlines():
+        if line.startswith("data:"):
+            out.append(json.loads(line[len("data:") :].strip()))
+    return out
+
+
+def test_ask_stream_grounded(client: TestClient):
+    doc_id = _seed(client)
+    resp = client.post(
+        "/api/ask/stream", json={"question": "What documents are required at admission?"}
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/event-stream")
+    events = _parse_sse(resp.text)
+    assert events, "stream must yield at least one data event"
+    answers = [e["answer"] for e in events if "answer" in e]
+    assert len(answers) > 1, "answer should arrive in multiple chunks"
+    # Chunks accumulate monotonically; the final result is the stripped
+    # accumulation, so it may drop the trailing space of the last chunk.
+    pairs = zip(answers[:-1], answers[1:-1], strict=False)
+    assert all(b.startswith(a) for a, b in pairs) if len(answers) > 2 else True
+    assert answers[-1] == answers[-2].strip()
+    final = events[-1]
+    assert final.get("done") is True
+    last_answer = [e for e in events if "answer" in e][-1]
+    assert last_answer["abstained"] is False
+    assert "[1]" in last_answer["answer"]
+    assert last_answer["citations"], "citations must be present"
+    assert last_answer["citations"][0]["document_id"] == doc_id
+
+
+def test_ask_stream_abstains_on_empty_corpus(client: TestClient):
+    resp = client.post(
+        "/api/ask/stream", json={"question": "What is the exam timetable?"}
+    )
+    assert resp.status_code == 200
+    events = _parse_sse(resp.text)
+    answer_events = [e for e in events if "answer" in e]
+    assert answer_events and answer_events[-1]["abstained"] is True
+    assert answer_events[-1]["citations"] == []
+    assert events[-1].get("done") is True
+    assert events[-1].get("abstained") is True
+
+
+def test_ask_stream_matches_nonstream_answer(client: TestClient):
+    _seed(client)
+    q = "What documents are required at admission?"
+    plain = client.post("/api/ask", json={"question": q}).json()
+    events = _parse_sse(client.post("/api/ask/stream", json={"question": q}).text)
+    streamed = [e for e in events if "answer" in e][-1]
+    assert streamed["answer"] == plain["answer"]
+    assert streamed["abstained"] == plain["abstained"]
+    assert streamed["citations"] == plain["citations"]
+    assert streamed["language"] == plain["language"]
+
+
+class _LegacyProvider:
+    """Provider with no ``stream`` — exercises the generate fallback."""
+
+    def generate(self, *, system: str, user: str) -> str:
+        return "Legacy answer [1]"
+
+
+class _FailingStreamProvider:
+    def generate(self, *, system: str, user: str) -> str:
+        raise RuntimeError("boom")
+
+    def stream(self, *, system: str, user: str):
+        yield "partial "
+        raise RuntimeError("stream boom")
+
+
+def test_ask_stream_fallback_for_provider_without_stream(repo, client: TestClient):
+    _seed(client)
+    svc = AnswerService(
+        retrieval=RetrievalService(
+            repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024)
+        ),
+        llm=_LegacyProvider(),  # type: ignore[arg-type]
+    )
+    results = list(svc.ask_stream("admission documents"))
+    assert len(results) > 1
+    assert results[-1].answer == "Legacy answer [1]"
+    assert results[-1].abstained is False
+    assert results[-1].citations
+
+
+def test_ask_stream_provider_failure_abstains(repo, client: TestClient):
+    _seed(client)
+    svc = AnswerService(
+        retrieval=RetrievalService(
+            repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024)
+        ),
+        llm=_FailingStreamProvider(),  # type: ignore[arg-type]
+    )
+    results = list(svc.ask_stream("admission documents"))
+    assert results[-1].abstained is True
+    assert results[-1].evidence_used >= 1
