@@ -454,6 +454,85 @@ a {
   animation: bubble-in 240ms var(--ease) both;
 }
 
+/* ---------- answer feedback ---------- */
+
+.feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--muted);
+  animation: rise-in 300ms var(--ease) both;
+}
+
+.feedback-label {
+  margin-right: 2px;
+}
+
+.feedback-btn {
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: transform var(--duration) var(--ease), border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+
+.feedback-btn:hover,
+.feedback-btn:focus-visible {
+  border-color: var(--ring);
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  transform: translateY(-1px);
+}
+
+.feedback-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.feedback-thanks {
+  font-size: 0.85rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.feedback-comment {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.feedback-comment input {
+  flex: 1;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-height: 38px;
+}
+
+.feedback-comment input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-color: var(--ring);
+}
+
+.feedback-send {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .composer {
   display: flex;
   gap: 8px;
@@ -533,7 +612,8 @@ a {
   .bubble,
   .intro,
   .sources,
-  .error-banner {
+  .error-banner,
+  .feedback {
     animation: none;
   }
   .typing-dots span,
@@ -542,7 +622,8 @@ a {
   }
   .chip,
   .send-btn,
-  .theme-toggle {
+  .theme-toggle,
+  .feedback-btn {
     transition: none;
   }
 }

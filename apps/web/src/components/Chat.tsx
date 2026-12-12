@@ -16,8 +16,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
-import { askQuestionStream } from "@/lib/api";
-import type { AskResponse, Citation } from "@/lib/api";
+import { askQuestionStream, submitFeedback } from "@/lib/api";
+import type { AskResponse, Citation, FeedbackRating } from "@/lib/api";
 
 interface Turn {
   id: number;
@@ -27,6 +27,10 @@ interface Turn {
   citations?: Citation[];
   language?: AskResponse["language"];
   streaming?: boolean;
+  /** The student question this assistant turn answered (for feedback). */
+  question?: string;
+  feedback?: FeedbackRating | "sent";
+  feedbackOpen?: boolean;
 }
 
 const SUGGESTIONS = [
@@ -100,9 +104,20 @@ function CitationList({ citations }: { citations: Citation[] }) {
   );
 }
 
-function AssistantBubble({ turn }: { turn: Turn }) {
+function AssistantBubble({
+  turn,
+  onFeedback,
+}: {
+  turn: Turn;
+  onFeedback: (turnId: number, rating: FeedbackRating, comment?: string) => void;
+}) {
   const revealed = useReveal(turn.text, !!turn.streaming);
   const isStreaming = !!turn.streaming;
+  const [commentOpen, setCommentOpen] = useState(false);
+  const [comment, setComment] = useState("");
+  const sent = turn.feedback === "sent";
+  const rated = turn.feedback === "up" || turn.feedback === "down";
+
   return (
     <div
       className={`bubble bubble-assistant${turn.abstained ? " is-abstained" : ""}${
@@ -115,6 +130,59 @@ function AssistantBubble({ turn }: { turn: Turn }) {
         {isStreaming && <span className="stream-caret" aria-hidden="true" />}
       </p>
       {!isStreaming && turn.citations && <CitationList citations={turn.citations} />}
+      {!isStreaming && (
+        <div className="feedback" aria-label="Rate this answer">
+          {sent ? (
+            <p className="feedback-thanks">Thanks — feedback recorded.</p>
+          ) : rated ? (
+            <p className="feedback-thanks">Thanks for your feedback.</p>
+          ) : (
+            <>
+              <span className="feedback-label">Was this helpful?</span>
+              <button
+                type="button"
+                className="feedback-btn"
+                aria-label="Helpful"
+                onClick={() => onFeedback(turn.id, "up")}
+              >
+                👍
+              </button>
+              <button
+                type="button"
+                className="feedback-btn"
+                aria-label="Not helpful"
+                aria-expanded={commentOpen}
+                onClick={() => setCommentOpen((v) => !v)}
+              >
+                👎
+              </button>
+            </>
+          )}
+          {commentOpen && !sent && (
+            <form
+              className="feedback-comment"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onFeedback(turn.id, "down", comment.trim() || undefined);
+              }}
+            >
+              <label className="sr-only" htmlFor={`fb-${turn.id}`}>
+                What was wrong? Don&apos;t include personal details.
+              </label>
+              <input
+                id={`fb-${turn.id}`}
+                value={comment}
+                onChange={(e) => setComment(e.target.value.slice(0, 300))}
+                placeholder="What was wrong? (optional — no personal details)"
+                maxLength={300}
+              />
+              <button type="submit" className="feedback-btn feedback-send">
+                Send
+              </button>
+            </form>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -147,7 +215,7 @@ export default function Chat() {
     const assistantId = nextId++;
     setTurns((t) => [
       ...t,
-      { id: assistantId, role: "assistant", text: "", streaming: true },
+      { id: assistantId, role: "assistant", text: "", streaming: true, question: q },
     ]);
 
     const controller = new AbortController();
@@ -220,6 +288,25 @@ export default function Chat() {
     void submit(question);
   }
 
+  function handleFeedback(turnId: number, rating: FeedbackRating, comment?: string) {
+    const turn = turns.find((t) => t.id === turnId);
+    if (!turn || turn.feedback === "sent" || !turn.question) return;
+    // Lock the turn immediately (one submission per answer), then send
+    // best-effort — a network failure must never error the chat.
+    setTurns((t) =>
+      t.map((x) => (x.id === turnId ? { ...x, feedback: "sent" as const } : x)),
+    );
+    void submitFeedback({
+      question: turn.question,
+      answer: turn.text,
+      rating,
+      language: turn.language ?? "en",
+      abstained: !!turn.abstained,
+      citedDocumentIds: (turn.citations ?? []).map((c) => c.document_id),
+      comment: comment ?? null,
+    });
+  }
+
   return (
     <div className="chat">
       <div className="chat-log" ref={logRef} aria-live="polite">
@@ -255,7 +342,7 @@ export default function Chat() {
               <p>{turn.text}</p>
             </div>
           ) : (
-            <AssistantBubble key={turn.id} turn={turn} />
+            <AssistantBubble key={turn.id} turn={turn} onFeedback={handleFeedback} />
           ),
         )}
 

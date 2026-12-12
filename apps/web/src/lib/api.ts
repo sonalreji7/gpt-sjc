@@ -139,3 +139,40 @@ export async function askQuestionStream(
   }
   return last;
 }
+
+export type FeedbackRating = "up" | "down";
+
+export interface FeedbackPayload {
+  question: string;
+  answer: string;
+  rating: FeedbackRating;
+  language: DetectedLanguage;
+  abstained: boolean;
+  citedDocumentIds: string[];
+  comment?: string | null;
+}
+
+/**
+ * Anonymous thumbs up/down on a finished answer. Best-effort by design:
+ * callers should treat failure as non-fatal (the answer was already shown).
+ */
+export async function submitFeedback(payload: FeedbackPayload): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/api/ask/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: payload.question,
+        answer: payload.answer,
+        rating: payload.rating,
+        language: payload.language,
+        abstained: payload.abstained,
+        cited_document_ids: payload.citedDocumentIds,
+        comment: payload.comment ?? null,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

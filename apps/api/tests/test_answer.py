@@ -212,3 +212,98 @@ def test_ask_stream_provider_failure_abstains(repo, client: TestClient):
     results = list(svc.ask_stream("admission documents"))
     assert results[-1].abstained is True
     assert results[-1].evidence_used >= 1
+
+
+# ----------------------------------------------------------------------
+# Answer feedback (POST /api/ask/feedback)
+# ----------------------------------------------------------------------
+
+
+def test_feedback_up_stored(repo, client: TestClient):
+    resp = client.post(
+        "/api/ask/feedback",
+        json={
+            "question": "What documents are required at admission?",
+            "answer": "Based on the approved source: ... [1]",
+            "rating": "up",
+            "language": "en",
+            "abstained": False,
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["received"] is True
+    saved = repo.list_answer_feedback()
+    assert len(saved) == 1
+    assert saved[0].rating.value == "up"
+    assert saved[0].question.startswith("What documents")
+
+
+def test_feedback_down_with_comment_and_citations(repo, client: TestClient):
+    import uuid
+
+    doc_id = uuid.uuid4()
+    resp = client.post(
+        "/api/ask/feedback",
+        json={
+            "question": "exam date?",
+            "answer": "The exam is on Monday [1]",
+            "rating": "down",
+            "language": "manglish",
+            "cited_document_ids": [str(doc_id), str(doc_id)],  # dupes deduped
+            "comment": "date seems wrong",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    saved = repo.list_answer_feedback()[0]
+    assert saved.rating.value == "down"
+    assert saved.language == "manglish"
+    assert saved.cited_document_ids == [doc_id]
+    assert saved.comment == "date seems wrong"
+
+
+def test_feedback_validation_rejects_bad_payloads(client: TestClient):
+    # rating must be up/down
+    r = client.post(
+        "/api/ask/feedback",
+        json={"question": "q", "answer": "a", "rating": "meh"},
+    )
+    assert r.status_code == 422
+    # empty question after sanitizing
+    r = client.post(
+        "/api/ask/feedback",
+        json={"question": "   ", "answer": "a", "rating": "up"},
+    )
+    assert r.status_code == 422
+    # unknown language
+    r = client.post(
+        "/api/ask/feedback",
+        json={"question": "q", "answer": "a", "rating": "up", "language": "fr"},
+    )
+    assert r.status_code == 422
+
+
+def test_feedback_after_real_answer(repo, client: TestClient):
+    """End-to-end: ask (streamed), then rate that exact answer."""
+    _seed(client)
+    q = "What documents are required at admission?"
+    streamed = client.post("/api/ask/stream", json={"question": q})
+    assert streamed.status_code == 200
+    events = _parse_sse(streamed.text)
+    final = [e for e in events if "answer" in e][-1]
+    resp = client.post(
+        "/api/ask/feedback",
+        json={
+            "question": q,
+            "answer": final["answer"],
+            "rating": "up",
+            "language": final["language"],
+            "abstained": final["abstained"],
+            "cited_document_ids": [c["document_id"] for c in final["citations"]],
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    saved = repo.list_answer_feedback()[0]
+    assert saved.answer == final["answer"]
+    assert saved.cited_document_ids == [c["document_id"] for c in final["citations"]] or str(
+        saved.cited_document_ids[0]
+    ) == final["citations"][0]["document_id"]

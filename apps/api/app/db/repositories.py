@@ -27,6 +27,7 @@ from typing import Any, Protocol
 
 from app.core.config import Settings
 from app.db.models import (
+    AnswerFeedback,
     AuditLog,
     Document,
     DocumentContent,
@@ -74,6 +75,10 @@ class Repository(Protocol):
     def add_audit_log(self, entry: AuditLog) -> AuditLog: ...
     def list_audit_logs(self, *, limit: int = 100) -> list[AuditLog]: ...
 
+    # -- answer feedback -----------------------------------------------------
+    def add_answer_feedback(self, feedback: AnswerFeedback) -> AnswerFeedback: ...
+    def list_answer_feedback(self, *, limit: int = 100) -> list[AnswerFeedback]: ...
+
     # -- jobs ----------------------------------------------------------------
     def create_job(self, job: IngestionJob) -> IngestionJob: ...
     def update_job(self, job: IngestionJob) -> IngestionJob: ...
@@ -93,6 +98,7 @@ class InMemoryRepository:
         self._documents: dict[uuid.UUID, Document] = {}
         self._contents: dict[uuid.UUID, list[DocumentContent]] = {}
         self._audit_logs: list[AuditLog] = []
+        self._feedback: list[AnswerFeedback] = []
         self._jobs: dict[uuid.UUID, IngestionJob] = {}
 
     # -- documents -----------------------------------------------------------
@@ -288,6 +294,14 @@ class InMemoryRepository:
 
     def list_audit_logs(self, *, limit: int = 100) -> list[AuditLog]:
         return list(reversed(self._audit_logs))[:limit]
+
+    # -- answer feedback -----------------------------------------------------
+    def add_answer_feedback(self, feedback: AnswerFeedback) -> AnswerFeedback:
+        self._feedback.append(feedback)
+        return feedback
+
+    def list_answer_feedback(self, *, limit: int = 100) -> list[AnswerFeedback]:
+        return list(reversed(self._feedback))[:limit]
 
     # -- jobs ------------------------------------------------------------------
     def create_job(self, job: IngestionJob) -> IngestionJob:
@@ -606,6 +620,23 @@ class SupabaseRepository:
             query = query.eq("status", status.value)
         result = query.order("created_at", desc=True).limit(limit).execute()
         return [IngestionJob(**row) for row in (result.data or [])]
+
+    # -- answer feedback -----------------------------------------------------
+    def add_answer_feedback(self, feedback: AnswerFeedback) -> AnswerFeedback:
+        payload = feedback.model_dump(mode="json")
+        result = self._client.table("answer_feedback").insert(payload).execute()
+        rows = getattr(result, "data", []) or []
+        return AnswerFeedback(**rows[0]) if rows else feedback
+
+    def list_answer_feedback(self, *, limit: int = 100) -> list[AnswerFeedback]:
+        result = (
+            self._client.table("answer_feedback")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return [AnswerFeedback(**row) for row in (result.data or [])]
 
 
 def build_repository(settings: Settings) -> Repository:

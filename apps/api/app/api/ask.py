@@ -1,24 +1,32 @@
-"""Ask endpoint — grounded Q&A over approved knowledge.
+"""Ask endpoints — grounded Q&A over approved knowledge + answer feedback.
 
-Public, read-only. Answers are generated only from approved+current
-document excerpts (retrieval enforces this) and always carry citations;
-when evidence is absent the service abstains instead of guessing.
+Public. Answers are generated only from approved+current document
+excerpts (retrieval enforces this) and always carry citations; when
+evidence is absent the service abstains instead of guessing.
+
+Feedback (``POST /api/ask/feedback``) is anonymous thumbs up/down on a
+finished answer. It shares the ask rate limiter (same path prefix) and
+collects no identity/IP. Free-text comments are optional, sanitized,
+and capped — students are asked not to include personal details.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from collections.abc import Iterator
+from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from ingestion.embeddings.provider import EmbeddingProvider
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_app_settings, get_embedding_dep, get_llm_dep, get_repository
 from app.core.config import Settings
+from app.db.models import AnswerFeedback, FeedbackRating
 from app.db.repositories import Repository
 from app.services.answer import AnswerService
 from app.services.llm import LLMProvider
@@ -134,3 +142,77 @@ def ask_stream(
             "Connection": "keep-alive",
         },
     )
+
+
+# ----------------------------------------------------------------------
+# Answer feedback
+# ----------------------------------------------------------------------
+
+MAX_FEEDBACK_QUESTION_CHARS = 1000
+MAX_FEEDBACK_ANSWER_CHARS = 4000
+MAX_FEEDBACK_COMMENT_CHARS = 300
+MAX_CITED_DOCS = 20
+
+
+class FeedbackRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=MAX_FEEDBACK_QUESTION_CHARS)
+    answer: str = Field(min_length=1, max_length=MAX_FEEDBACK_ANSWER_CHARS)
+    rating: Literal["up", "down"]
+    language: Literal["en", "ml", "manglish"] = "en"
+    abstained: bool = False
+    cited_document_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_CITED_DOCS)
+    comment: str | None = Field(default=None, max_length=MAX_FEEDBACK_COMMENT_CHARS)
+
+
+class FeedbackResponse(BaseModel):
+    id: uuid.UUID
+    received: bool = True
+
+
+def _clean_feedback_text(text: str, *, limit: int) -> str:
+    """Strip control chars (same policy as question sanitizing), collapse
+    whitespace, cap length. Returns '' for whitespace-only input."""
+    cleaned = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", text or "")
+    return re.sub(r"\s+", " ", cleaned).strip()[:limit]
+
+
+@router.post("/feedback", response_model=FeedbackResponse, status_code=201)
+def submit_feedback(
+    payload: FeedbackRequest,
+    repo: Repository = Depends(get_repository),
+) -> FeedbackResponse:
+    """Store one anonymous thumbs-up/down rating for a finished answer.
+
+    The question/answer pair is stored so maintainers can audit *why*
+    an answer was rated poorly. No identity or IP is recorded.
+    """
+    question = _clean_feedback_text(payload.question, limit=MAX_FEEDBACK_QUESTION_CHARS)
+    answer = _clean_feedback_text(payload.answer, limit=MAX_FEEDBACK_ANSWER_CHARS)
+    if not question or not answer:
+        raise HTTPException(status_code=422, detail="question and answer are required")
+
+    comment = None
+    if payload.comment is not None:
+        cleaned_comment = _clean_feedback_text(
+            payload.comment, limit=MAX_FEEDBACK_COMMENT_CHARS
+        )
+        comment = cleaned_comment or None
+
+    # Dedupe while preserving order; cap defensively (schema also caps).
+    cited = list(dict.fromkeys(payload.cited_document_ids))[:MAX_CITED_DOCS]
+
+    feedback = AnswerFeedback(
+        question=question,
+        answer=answer,
+        rating=FeedbackRating(payload.rating),
+        language=payload.language,
+        abstained=payload.abstained,
+        cited_document_ids=cited,
+        comment=comment,
+    )
+    try:
+        saved = repo.add_answer_feedback(feedback)
+    except Exception as exc:  # noqa: BLE001 - never leak storage internals
+        logger.warning("feedback storage failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="feedback unavailable right now") from exc
+    return FeedbackResponse(id=saved.id)

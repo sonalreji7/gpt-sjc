@@ -138,6 +138,31 @@ class RetrievedChunk(_Base):
     sources: tuple[str, ...] = ()
 
 
+class FeedbackRating(StrEnum):
+    UP = "up"
+    DOWN = "down"
+
+
+class AnswerFeedback(_Base):
+    """Anonymous student feedback on one grounded answer (migration 006).
+
+    Stores the question/answer pair that was rated so maintainers can
+    audit failures. No user identity is collected. ``comment`` is
+    optional, sanitized server-side, and capped; students are asked not
+    to include personal details.
+    """
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    question: str
+    answer: str
+    rating: FeedbackRating
+    language: str = "en"
+    abstained: bool = False
+    cited_document_ids: list[uuid.UUID] = Field(default_factory=list)
+    comment: str | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
 class IngestionJob(_Base):
     id: uuid.UUID = Field(default_factory=uuid.uuid4)
     job_type: JobType
