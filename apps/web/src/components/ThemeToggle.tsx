@@ -1,24 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 
-function currentTheme(): Theme {
-  if (typeof document === "undefined") return "light";
+// The theme lives on <html data-theme>, set before first paint by the
+// init script in layout.tsx. useSyncExternalStore is the React-blessed
+// way to read such client-only state without a hydration mismatch:
+// it renders the server snapshot ("light") during hydration, then
+// swaps to the real client value immediately after.
+const SERVER_THEME: Theme = "light";
+const listeners = new Set<() => void>();
+
+function subscribe(onStoreChange: () => void): () => void {
+  listeners.add(onStoreChange);
+  return () => {
+    listeners.delete(onStoreChange);
+  };
+}
+
+function getClientSnapshot(): Theme {
   const attr = document.documentElement.dataset.theme;
-  return attr === "dark" || attr === "light" ? attr : "light";
+  return attr === "dark" ? "dark" : "light";
+}
+
+function getServerSnapshot(): Theme {
+  return SERVER_THEME;
 }
 
 export default function ThemeToggle() {
-  // Lazy initializer reads the attribute set by layout's pre-paint script;
-  // on the server render there is no document, so default "light" and
-  // let hydration reconcile (suppressHydrationWarning on <html>).
-  const [theme, setTheme] = useState<Theme>(currentTheme);
-  const [mounted] = useState(() => typeof document !== "undefined");
+  const theme = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+  const isDark = theme === "dark";
 
   function toggle() {
-    const next: Theme = theme === "dark" ? "light" : "dark";
+    const next: Theme = isDark ? "light" : "dark";
     // Enable the cross-fade transition only from the first manual switch,
     // so the initial paint never animates.
     document.documentElement.classList.add("theme-ready");
@@ -28,10 +43,8 @@ export default function ThemeToggle() {
     } catch {
       // storage unavailable (private mode) — theme still applies this visit
     }
-    setTheme(next);
+    listeners.forEach((notify) => notify());
   }
-
-  const isDark = mounted && theme === "dark";
 
   return (
     <button
