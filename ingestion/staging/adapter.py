@@ -116,8 +116,78 @@ def decode_jwt_ref(token: str) -> str:
     return ref
 
 
-def validate_staging_target(*, url: str, service_role_key: str, app_env: str) -> str:
-    """Full fail-closed validation. Returns the verified project ref."""
+def is_legacy_jwt_key(key: str) -> bool:
+    """True when the key is a legacy 3-segment JWT service-role key.
+
+    New-style Supabase keys (``sb_secret_…`` / ``sb_publishable_…``) are
+    opaque: they carry no ``ref`` claim, so local decoding cannot prove
+    key↔project pairing. Those are paired by a **live probe** instead
+    (see :func:`probe_key_project_pairing`).
+    """
+    return len((key or "").split(".")) == 3
+
+
+def probe_key_project_pairing(url: str, key: str, *, timeout: float = 15.0) -> str:
+    """Prove key↔project pairing for opaque (new-style) keys, live.
+
+    A new-style ``sb_secret_…`` key carries no project reference, so the
+    only way to prove it was issued for ``url``'s project is to ask that
+    project: the Supabase gateway validates the key against the project
+    it serves and answers ``401 Invalid API key`` for any other. A
+    successful authenticated read therefore proves the pairing.
+
+    Read-only: the probe issues a ``HEAD``/``GET`` against the REST root
+    and never writes. The key is never logged.
+    """
+    import httpx
+
+    try:
+        response = httpx.get(
+            f"{url.rstrip('/')}/rest/v1/",
+            headers={"apikey": key, "Authorization": f"Bearer {key}"},
+            timeout=timeout,
+        )
+    except httpx.HTTPError as exc:
+        raise StagingTargetError(
+            f"could not verify key↔project pairing against the target: {exc}"
+        ) from exc
+    if response.status_code in (401, 403):
+        raise StagingTargetError(
+            "the configured key was rejected by the target project — it was "
+            "not issued for this project. Refusing to proceed."
+        )
+    if response.status_code >= 400:
+        raise StagingTargetError(
+            f"could not verify key↔project pairing against the target "
+            f"(HTTP {response.status_code})"
+        )
+    return project_ref_of(url)
+
+
+def validate_staging_target(
+    *, url: str, service_role_key: str, app_env: str, allow_production: bool = False
+) -> str:
+    """Full fail-closed validation. Returns the verified project ref.
+
+    ``allow_production=False`` (the default) hard-denies the
+    production-sensitive project. ``allow_production=True`` is the
+    **explicit, opt-in** production path: the owner has decided to
+    ingest directly into the live project (no third Supabase project
+    is available), so the production ref is permitted — but every other
+    check still applies (``APP_ENV=local``, URL/key pairing, and a
+    genuine service-role key). The override is never inferred: it must
+    be requested by the caller.
+
+    Key↔project pairing is proved two ways, both fail-closed:
+
+    - **legacy JWT keys** (``eyJ…``): the ``ref`` claim is decoded
+      locally (no signature verification is possible client-side) and
+      must equal the URL's ref;
+    - **new-style opaque keys** (``sb_secret_…``): no claim exists, so
+      the target project itself is asked — the gateway answers ``401``
+      for a key from any other project (see
+      :func:`probe_key_project_pairing`).
+    """
     if app_env != "local":
         raise StagingTargetError(
             f"APP_ENV={app_env!r} — staging ingestion is an operator tool and "
@@ -131,7 +201,7 @@ def validate_staging_target(*, url: str, service_role_key: str, app_env: str) ->
     url_ref = project_ref_of(url)
     if not url_ref:
         raise StagingTargetError("SUPABASE_URL has no project reference host")
-    if url_ref == PRODUCTION_SENSITIVE_REF:
+    if url_ref == PRODUCTION_SENSITIVE_REF and not allow_production:
         raise StagingTargetError(
             "Refusing to write to the production-sensitive project "
             f"({PRODUCTION_SENSITIVE_REF}). Point SUPABASE_URL at the "
@@ -142,18 +212,22 @@ def validate_staging_target(*, url: str, service_role_key: str, app_env: str) ->
             "SUPABASE_SERVICE_ROLE_KEY is empty — supply the staging "
             "project's service-role key via the staging env file."
         )
-    jwt_ref = decode_jwt_ref(service_role_key)
-    if jwt_ref == PRODUCTION_SENSITIVE_REF:
-        raise StagingTargetError(
-            "Configured key belongs to the production-sensitive project "
-            f"({PRODUCTION_SENSITIVE_REF}) — refusing to proceed."
-        )
-    if jwt_ref != url_ref:
-        raise StagingTargetError(
-            "URL/key mismatch: the service-role key was issued for a "
-            "different project than SUPABASE_URL names. Refusing to "
-            "pair one project's URL with another's credentials."
-        )
+    if is_legacy_jwt_key(service_role_key):
+        jwt_ref = decode_jwt_ref(service_role_key)
+        if jwt_ref == PRODUCTION_SENSITIVE_REF and not allow_production:
+            raise StagingTargetError(
+                "Configured key belongs to the production-sensitive project "
+                f"({PRODUCTION_SENSITIVE_REF}) — refusing to proceed."
+            )
+        if jwt_ref != url_ref:
+            raise StagingTargetError(
+                "URL/key mismatch: the service-role key was issued for a "
+                "different project than SUPABASE_URL names. Refusing to "
+                "pair one project's URL with another's credentials."
+            )
+        return url_ref
+    # Opaque new-style key: pairing is proved by asking the target.
+    probe_key_project_pairing(url, service_role_key)
     return url_ref
 
 
@@ -355,24 +429,38 @@ class SupabaseStagingAdapter:
         supabase_url: str,
         service_role_key: str,
         app_env: str = "local",
+        allow_production: bool = False,
     ) -> None:
         # Validation runs here so *every* construction path is guarded.
         self.project_ref = validate_staging_target(
-            url=supabase_url, service_role_key=service_role_key, app_env=app_env
+            url=supabase_url,
+            service_role_key=service_role_key,
+            app_env=app_env,
+            allow_production=allow_production,
         )
         self._client = client
         self._url = supabase_url
 
     @classmethod
     def from_env(
-        cls, *, env_file: str | None = None, app_env: str | None = None
+        cls,
+        *,
+        env_file: str | None = None,
+        app_env: str | None = None,
+        allow_production: bool = False,
     ) -> "SupabaseStagingAdapter":
         config = resolve_staging_config(env_file)
-        return cls.from_config(config, app_env=app_env)
+        return cls.from_config(
+            config, app_env=app_env, allow_production=allow_production
+        )
 
     @classmethod
     def from_config(
-        cls, config: ResolvedStagingConfig, *, app_env: str | None = None
+        cls,
+        config: ResolvedStagingConfig,
+        *,
+        app_env: str | None = None,
+        allow_production: bool = False,
     ) -> "SupabaseStagingAdapter":
         try:
             from supabase import create_client
@@ -386,6 +474,7 @@ class SupabaseStagingAdapter:
             supabase_url=config.url,
             service_role_key=config.service_role_key,
             app_env=app_env or config.app_env,
+            allow_production=allow_production,
         )
         logger.info("Staging adapter → project ref %s…", adapter.project_ref[:8])
         return adapter

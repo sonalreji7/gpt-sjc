@@ -49,3 +49,4 @@ htmlcov/
 
 # Independent corpus staging (local only, not for commit)
 corpus-staging/
+apps/api/.env.production
