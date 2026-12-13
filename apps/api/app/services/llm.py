@@ -115,7 +115,7 @@ class GeminiLLMProvider:
 
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self._model}:streamGenerateContent?alt=sse"
+            f"{self._model}:streamGenerateContent"
         )
         payload = {
             "systemInstruction": {"parts": [{"text": system}]},
@@ -127,8 +127,16 @@ class GeminiLLMProvider:
         }
         try:
             with httpx.Client(timeout=self._timeout) as client:
+                # ``alt=sse`` must be passed as a query parameter. httpx's
+                # ``params=`` REPLACES the whole query string, so carrying it
+                # in the URL string would silently drop it — the response
+                # would then be a single JSON array instead of an SSE
+                # stream, yielding no text and aborting every answer.
                 with client.stream(
-                    "POST", url, params={"key": self._api_key}, json=payload
+                    "POST",
+                    url,
+                    params={"key": self._api_key, "alt": "sse"},
+                    json=payload,
                 ) as response:
                     response.raise_for_status()
                     for line in response.iter_lines():
