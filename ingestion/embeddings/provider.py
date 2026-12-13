@@ -32,6 +32,33 @@ class EmbeddingProvider(Protocol):
     def embed_texts(self, texts: list[str]) -> list[list[float]]: ...
 
 
+def build_embedding_text(
+    title: str | None, section_path: str | None, content: str
+) -> str:
+    """Canonical embedding input (Phase 3): title + section + content.
+
+    Single source of truth for what gets embedded at ingestion and what
+    any audit/re-embed tooling must reproduce. Stored content stays
+    verbatim for citations; only the vector sees this prefix.
+    """
+    return "\n".join(p for p in (title, section_path, content) if p)
+
+
+def embedding_input_hash(text: str) -> str:
+    """Short SHA-256 fingerprint of canonical embedding input."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def validate_embedding(vector: list[float], expected_dim: int) -> None:
+    """Raise ValueError if a vector is wrong-dimension or non-finite."""
+    if len(vector) != expected_dim:
+        raise ValueError(
+            f"embedding dim {len(vector)} != expected {expected_dim}"
+        )
+    if not all(math.isfinite(v) for v in vector):
+        raise ValueError("embedding contains non-finite values")
+
+
 class FakeEmbeddingProvider:
     """Deterministic content-hash embeddings (tests/local dev only)."""
 
