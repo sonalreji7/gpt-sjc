@@ -28,7 +28,12 @@ from datetime import UTC, datetime
 from urllib.parse import urlparse, urlunparse
 
 from ingestion.chunking.chunker import Chunk, chunk_pages, chunk_sections
-from ingestion.embeddings.provider import EmbeddingProvider
+from ingestion.embeddings.provider import (
+    EmbeddingProvider,
+    build_embedding_text,
+    embedding_input_hash,
+    validate_embedding,
+)
 from ingestion.parsers.html_parser import (
     HtmlValidationError,
     parse_html_bytes,
@@ -286,29 +291,29 @@ class IngestionService:
                 raise IngestionError("document produced no text chunks")
 
             try:
-                # Contextual embedding: title + section breadcrumb prefix so
-                # chunks whose body text is thin (dates, "[Image] evidence")
-                # still match queries about their document/heading. Stored
-                # content stays verbatim for citations; only the vector sees
-                # the prefix. PDF chunks have no section_path and embed
-                # title + content.
-                vectors = self._embedder.embed_texts(
-                    [
-                        "\n".join(
-                            p
-                            for p in (title, c.section_path, c.content)
-                            if p
-                        )
-                        for c in chunks
-                    ]
-                )
+                # Contextual embedding (canonical helper): title + section
+                # breadcrumb prefix so chunks whose body text is thin (dates,
+                # "[Image] evidence") still match queries about their
+                # document/heading. Stored content stays verbatim for
+                # citations; only the vector sees the prefix.
+                embed_texts = [
+                    build_embedding_text(title, c.section_path, c.content)
+                    for c in chunks
+                ]
+                vectors = self._embedder.embed_texts(embed_texts)
             except Exception as exc:  # noqa: BLE001
                 raise IngestionError(
                     "Embedding provider failed; check EMBEDDING_PROVIDER / GEMINI_API_KEY."
                 ) from exc
             if len(vectors) != len(chunks):
                 raise IngestionError("embedding provider returned a mismatched count")
+            for vector in vectors:
+                try:
+                    validate_embedding(vector, self._embedder.dim)
+                except ValueError as exc:
+                    raise IngestionError(f"invalid embedding returned: {exc}") from exc
 
+            model_name = getattr(self._settings, "gemini_embedding_model", None)
             contents = [
                 DocumentContent(
                     document_id=document.id,
@@ -320,8 +325,17 @@ class IngestionService:
                     chunk_size=chunk.chunk_size,
                     chunk_overlap=chunk.chunk_overlap,
                     embedding=vector,
+                    # Provenance (Phase 3): lets an audit detect cohort
+                    # divergence (provider/model/dim/input drift) without
+                    # re-embedding. Input itself is NOT stored.
+                    metadata={
+                        "embedding_provider": self._settings.embedding_provider,
+                        "embedding_model": model_name,
+                        "embedding_dim": self._embedder.dim,
+                        "embedding_input_hash": embedding_input_hash(text),
+                    },
                 )
-                for chunk, vector in zip(chunks, vectors, strict=True)
+                for chunk, vector, text in zip(chunks, vectors, embed_texts, strict=True)
             ]
 
             # Persist raw bytes for PDFs (uploads/crawls). HTML pages are

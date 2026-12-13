@@ -23,7 +23,9 @@ import re
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from enum import Enum
 
+from app.core.exceptions import RetrievalDatabaseError
 from app.db.models import RetrievedChunk
 from app.services.language import LANGUAGE_INSTRUCTION, detect_language
 from app.services.llm import LLMProvider
@@ -73,6 +75,24 @@ class Citation:
     page_number: int | None
 
 
+class Outcome(str, Enum):
+    """Internal answer outcome — logged/evaluated, NEVER shown to users.
+
+    Distinguishes failure classes that previously collapsed into one
+    abstention message. The user-facing text stays the plain
+    ABSTAIN_MESSAGE (or a real grounded answer); this enum exists for
+    structured logging and evaluation only.
+    """
+
+    ANSWERED = "answered"
+    NO_APPROVED_EVIDENCE = "no_approved_evidence"  # retrieval returned nothing (empty approved corpus / no matches)
+    NO_RELEVANT_RESULTS = "no_relevant_results"  # hits existed but all filtered by the semantic floor
+    EMBEDDING_PROVIDER_FAILURE = "embedding_provider_failure"  # semantic lane down; keyword-only still attempted
+    RETRIEVAL_DATABASE_FAILURE = "retrieval_database_failure"  # DB/RPC error (typed, propagated from repository)
+    GENERATION_PROVIDER_FAILURE = "generation_provider_failure"  # LLM errored or returned empty
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"  # evidence present but answer declined/empty after generation
+
+
 @dataclass
 class AnswerResult:
     answer: str
@@ -81,6 +101,8 @@ class AnswerResult:
     evidence_used: int = 0
     # Detected question language: "en" | "ml" | "manglish".
     language: str = "en"
+    # Internal outcome taxonomy (not serialised to clients by default).
+    outcome: Outcome = Outcome.ANSWERED
 
 
 def _sanitize_question(question: str) -> str:
@@ -116,31 +138,57 @@ class AnswerService:
         cleaned = _sanitize_question(question)
         language = detect_language(cleaned)
         if not cleaned:
-            return AnswerResult(answer=ABSTAIN_MESSAGE, abstained=True, language=language)
+            return AnswerResult(
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language,
+                outcome=Outcome.NO_APPROVED_EVIDENCE,
+            )
 
-        hits = self._retrieval.search(cleaned, top_k=top_k, category=category)
+        outcome, hits = self._retrieve(cleaned, top_k=top_k, category=category)
+        if outcome is not None:
+            return AnswerResult(
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language, outcome=outcome
+            )
         evidence = _filter_by_semantic_floor(
             _evidence_documents(hits), self._min_semantic_score
         )
         if not evidence:
-            logger.info("Abstaining: no evidence for question (len=%d)", len(cleaned))
-            return AnswerResult(answer=ABSTAIN_MESSAGE, abstained=True, language=language)
+            o = (
+                Outcome.NO_RELEVANT_RESULTS
+                if hits
+                else Outcome.NO_APPROVED_EVIDENCE
+            )
+            logger.info(
+                "outcome=%s hits=%d qlen=%d", o.value, len(hits), len(cleaned)
+            )
+            return AnswerResult(
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language, outcome=o
+            )
 
         user_prompt = self._build_user_prompt(cleaned, evidence, language=language)
         try:
             raw = self._llm.generate(system=SYSTEM_PROMPT, user=user_prompt)
         except Exception as exc:  # noqa: BLE001 - provider failure must degrade gracefully
-            logger.warning("LLM generation failed, abstaining: %s", exc)
+            logger.warning(
+                "outcome=generation_provider_failure: %s: %s", type(exc).__name__, exc
+            )
             return AnswerResult(
                 answer=ABSTAIN_MESSAGE,
                 abstained=True,
                 evidence_used=len(evidence),
                 language=language,
+                outcome=Outcome.GENERATION_PROVIDER_FAILURE,
             )
 
         answer = (raw or "").strip()
         if not answer:
-            return AnswerResult(answer=ABSTAIN_MESSAGE, abstained=True, language=language)
+            logger.info("outcome=insufficient_evidence empty_generation")
+            return AnswerResult(
+                answer=ABSTAIN_MESSAGE,
+                abstained=True,
+                evidence_used=len(evidence),
+                language=language,
+                outcome=Outcome.INSUFFICIENT_EVIDENCE,
+            )
 
         citations = [
             Citation(
@@ -180,18 +228,29 @@ class AnswerService:
         language = detect_language(cleaned)
         if not cleaned:
             yield AnswerResult(
-                answer=ABSTAIN_MESSAGE, abstained=True, language=language
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language,
+                outcome=Outcome.NO_APPROVED_EVIDENCE,
             )
             return
 
-        hits = self._retrieval.search(cleaned, top_k=top_k, category=category)
+        outcome, hits = self._retrieve(cleaned, top_k=top_k, category=category)
+        if outcome is not None:
+            yield AnswerResult(
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language, outcome=outcome
+            )
+            return
         evidence = _filter_by_semantic_floor(
             _evidence_documents(hits), self._min_semantic_score
         )
         if not evidence:
-            logger.info("Abstaining: no evidence for question (len=%d)", len(cleaned))
+            o = (
+                Outcome.NO_RELEVANT_RESULTS
+                if hits
+                else Outcome.NO_APPROVED_EVIDENCE
+            )
+            logger.info("outcome=%s hits=%d qlen=%d", o.value, len(hits), len(cleaned))
             yield AnswerResult(
-                answer=ABSTAIN_MESSAGE, abstained=True, language=language
+                answer=ABSTAIN_MESSAGE, abstained=True, language=language, outcome=o
             )
             return
 
@@ -233,19 +292,27 @@ class AnswerService:
                     language=language,
                 )
         except Exception as exc:  # noqa: BLE001 - degrade to abstain, never leak
-            logger.warning("LLM streaming failed, abstaining: %s", exc)
+            logger.warning(
+                "outcome=generation_provider_failure stream: %s: %s",
+                type(exc).__name__,
+                exc,
+            )
             yield AnswerResult(
                 answer=ABSTAIN_MESSAGE,
                 abstained=True,
                 evidence_used=len(evidence),
                 language=language,
+                outcome=Outcome.GENERATION_PROVIDER_FAILURE,
             )
             return
 
         final = accumulated.strip()
         if not final:
             yield AnswerResult(
-                answer=ABSTAIN_MESSAGE, abstained=True, language=language
+                answer=ABSTAIN_MESSAGE,
+                abstained=True,
+                language=language,
+                outcome=Outcome.INSUFFICIENT_EVIDENCE,
             )
             return
         yield AnswerResult(
@@ -254,6 +321,39 @@ class AnswerService:
             evidence_used=len(evidence),
             language=language,
         )
+
+    def _retrieve(
+        self, question: str, *, top_k: int, category: str | None
+    ) -> tuple[Outcome | None, list[RetrievedChunk]]:
+        """Run retrieval, mapping typed failures to internal outcomes.
+
+        Returns ``(None, hits)`` on success (hits may be empty — caller
+        distinguishes no-evidence vs floored-out). Returns
+        ``(outcome, [])`` for retrieval_database_failure (typed DB error)
+        and embedding_provider_failure (semantic lane down *and* keyword
+        lane yielded nothing). Keyword-only success after an embedding
+        outage proceeds normally and is logged, not failed.
+        """
+        try:
+            hits = self._retrieval.search(question, top_k=top_k, category=category)
+        except RetrievalDatabaseError as exc:
+            logger.warning(
+                "outcome=retrieval_database_failure operation=%s cause=%s",
+                exc.operation,
+                exc.cause_type,
+            )
+            return Outcome.RETRIEVAL_DATABASE_FAILURE, []
+        if getattr(self._retrieval, "last_embedding_failed", False):
+            if not hits:
+                logger.warning(
+                    "outcome=embedding_provider_failure keyword_lane_empty=true"
+                )
+                return Outcome.EMBEDDING_PROVIDER_FAILURE, []
+            logger.info(
+                "outcome=embedding_provider_failure_degraded keyword_hits=%d",
+                len(hits),
+            )
+        return None, hits
 
     # ------------------------------------------------------------------
     @staticmethod

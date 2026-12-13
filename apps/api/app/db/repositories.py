@@ -26,6 +26,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from app.core.config import Settings
+from app.core.exceptions import RetrievalDatabaseError
 from app.db.models import (
     AnswerFeedback,
     AuditLog,
@@ -530,39 +531,70 @@ class SupabaseRepository:
             chunk.sources = ("keyword",)
         return chunk
 
+    def _rpc_retrieval(
+        self, rpc_name: str, params: dict[str, Any], score_key: str
+    ) -> list[RetrievedChunk]:
+        """Execute a retrieval RPC, distinguishing failure from zero results.
+
+        An actual zero-result search returns ``[]`` from a successful
+        response. Any transport/DB/malformed-response failure raises
+        :class:`RetrievalDatabaseError` with the RPC name and cause type
+        (logged server-side; no payloads, rows, or credentials exposed).
+        """
+        try:
+            result = self._client.rpc(rpc_name, params).execute()
+        except Exception as exc:  # noqa: BLE001 - re-raised typed below
+            logger.warning(
+                "retrieval RPC %s failed: %s: %s", rpc_name, type(exc).__name__, exc
+            )
+            raise RetrievalDatabaseError(rpc_name, exc) from exc
+        rows = getattr(result, "data", None)
+        if rows is None:
+            logger.warning("retrieval RPC %s returned no data payload", rpc_name)
+            raise RetrievalDatabaseError(rpc_name)
+        if not isinstance(rows, list):
+            logger.warning(
+                "retrieval RPC %s returned malformed payload type=%s",
+                rpc_name,
+                type(rows).__name__,
+            )
+            raise RetrievalDatabaseError(rpc_name)
+        try:
+            return [self._row_to_retrieved(r, score_key) for r in rows]
+        except Exception as exc:  # noqa: BLE001 - malformed row shape
+            logger.warning(
+                "retrieval RPC %s returned malformed rows: %s: %s",
+                rpc_name,
+                type(exc).__name__,
+                exc,
+            )
+            raise RetrievalDatabaseError(rpc_name, exc) from exc
+
     def search_similar(
         self, embedding: list[float], *, top_k: int = 10, category: str | None = None
     ) -> list[RetrievedChunk]:
-        try:
-            result = self._client.rpc(
-                "match_document_contents",
-                {
-                    "query_embedding": embedding,
-                    "match_count": top_k,
-                    "match_category": category,
-                },
-            ).execute()
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("match_document_contents RPC failed: %s", exc)
-            return []
-        return [self._row_to_retrieved(r, "similarity") for r in (result.data or [])]
+        return self._rpc_retrieval(
+            "match_document_contents",
+            {
+                "query_embedding": embedding,
+                "match_count": top_k,
+                "match_category": category,
+            },
+            "similarity",
+        )
 
     def search_keyword(
         self, query: str, *, top_k: int = 10, category: str | None = None
     ) -> list[RetrievedChunk]:
-        try:
-            result = self._client.rpc(
-                "search_document_contents_fts",
-                {
-                    "search_query": query,
-                    "match_count": top_k,
-                    "match_category": category,
-                },
-            ).execute()
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("search_document_contents_fts RPC failed: %s", exc)
-            return []
-        return [self._row_to_retrieved(r, "rank") for r in (result.data or [])]
+        return self._rpc_retrieval(
+            "search_document_contents_fts",
+            {
+                "search_query": query,
+                "match_count": top_k,
+                "match_category": category,
+            },
+            "rank",
+        )
 
     # -- audit ----------------------------------------------------------------------
     def add_audit_log(self, entry: AuditLog) -> AuditLog:

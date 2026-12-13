@@ -50,3 +50,22 @@ class IngestionError(AppError):
 
     status_code = 422
     message = "The document could not be processed."
+
+
+class RetrievalDatabaseError(AppError):
+    """A retrieval database request failed (distinct from zero results).
+
+    Raised by repositories when an RPC/DB call errors, times out, or
+    returns a malformed response. Callers must NOT treat this as an
+    empty result set. Internal detail (RPC name, exception type) is
+    logged server-side; ``operation`` names the failing RPC without
+    exposing payloads, credentials, or row content.
+    """
+
+    status_code = 503
+    message = "Retrieval is temporarily unavailable."
+
+    def __init__(self, operation: str, cause: BaseException | None = None) -> None:
+        self.operation = operation
+        self.cause_type = type(cause).__name__ if cause is not None else None
+        super().__init__(self.message)
