@@ -67,6 +67,48 @@ def test_retrieval_service_direct(repo, client: TestClient):
     assert scores == sorted(scores, reverse=True)
 
 
+def test_lane_isolated_semantic_and_keyword(client: TestClient, repo):
+    _seed(client, approve=True)
+    svc = RetrievalService(repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024))
+
+    sem = svc.search_semantic("documents required admission", top_k=5)
+    kw = svc.search_keyword_only("documents required admission", top_k=5)
+    assert sem and kw
+    assert all(h.semantic_score is not None for h in sem)
+    assert all(h.keyword_score is not None for h in kw)
+    assert svc.last_embedding_failed is False
+
+
+def test_lane_isolated_pending_doc_invisible(client: TestClient, repo):
+    _seed(client, approve=False)
+    svc = RetrievalService(repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024))
+    assert svc.search_semantic("documents required admission") == []
+    assert svc.search_keyword_only("documents required admission") == []
+
+
+def test_lane_semantic_embedding_failure_flagged(client: TestClient, repo):
+    _seed(client, approve=True)
+
+    class _Failing:
+        dim = 1024
+
+        def embed_texts(self, texts):
+            raise RuntimeError("down")
+
+    svc = RetrievalService(repository=repo, embedding_provider=_Failing())
+    assert svc.search_semantic("documents required admission") == []
+    assert svc.last_embedding_failed is True
+    # Keyword lane unaffected by embedding failure.
+    assert svc.search_keyword_only("documents required admission")
+
+
+def test_lane_top_k_slicing(client: TestClient, repo):
+    _seed(client, approve=True)
+    svc = RetrievalService(repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024))
+    assert len(svc.search_semantic("admission documents examination", top_k=1)) <= 1
+    assert len(svc.search_keyword_only("admission documents examination", top_k=1)) <= 1
+
+
 def test_empty_query_returns_nothing(client: TestClient):
     _seed(client, approve=True)
     svc_resp = client.get("/api/search", params={"q": "   "})
