@@ -49,8 +49,24 @@ UPDATE_BATCH = 100
 
 #: Quota handling: Gemini's free tier rate-limits burst requests, so a
 #: 429 is expected and recoverable — back off and retry the same batch.
+#: A *daily* quota exhaustion is different: retrying is pointless until
+#: the quota resets, so the run stops with a clear message instead.
 EMBED_RETRIES = 6
 EMBED_BACKOFF_SECONDS = 20.0
+
+
+class DailyQuotaExhausted(RuntimeError):
+    """The provider's daily embedding quota is exhausted.
+
+    The API's error body says ``requests per day limit exceeded`` and
+    reports when the quota resets. Retrying before then only wastes
+    requests, so the run stops and reports the reset time.
+    """
+
+
+def _is_daily_quota_error(message: str) -> bool:
+    lowered = message.lower()
+    return "per day" in lowered or "requests per day limit" in lowered
 
 
 def _embed_with_retry(provider, texts: list[str]) -> list[list[float]]:
@@ -58,7 +74,9 @@ def _embed_with_retry(provider, texts: list[str]) -> list[list[float]]:
 
     The Gemini embedding API answers ``429`` when the per-minute quota
     is exhausted; that is transient, so the batch is retried with a
-    growing pause instead of being failed outright.
+    growing pause instead of being failed outright. When the *daily*
+    quota is exhausted, :class:`DailyQuotaExhausted` is raised so the
+    caller can stop cleanly.
     """
     last_exc: Exception | None = None
     for attempt in range(1, EMBED_RETRIES + 1):
@@ -66,8 +84,11 @@ def _embed_with_retry(provider, texts: list[str]) -> list[list[float]]:
             return provider.embed_texts(texts)
         except Exception as exc:  # noqa: BLE001
             last_exc = exc
-            if "429" not in str(exc) and "rate" not in str(exc).lower():
+            message = str(exc)
+            if "429" not in message and "rate" not in message.lower():
                 raise
+            if _is_daily_quota_error(message):
+                raise DailyQuotaExhausted(message) from exc
             wait = EMBED_BACKOFF_SECONDS * attempt
             print(
                 f"  rate-limited (attempt {attempt}/{EMBED_RETRIES}); "
