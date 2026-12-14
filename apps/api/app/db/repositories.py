@@ -267,7 +267,13 @@ class InMemoryRepository:
     def search_keyword(
         self, query: str, *, top_k: int = 10, category: str | None = None
     ) -> list[RetrievedChunk]:
-        tokens = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2]
+        # Reuse the query planner's tokenizer (keeping Malayalam combining
+        # marks attached) and strip the FTS quoting the service layer adds,
+        # so the in-memory lane matches the same tokens the live Postgres
+        # lane would. ``\w+`` splits Malayalam at the virama.
+        from app.services.query import tokenize
+
+        tokens = [t.lower() for t in tokenize(query) if len(t) > 2]
         if not tokens:
             return []
         scored: list[tuple[float, Document, DocumentContent]] = []

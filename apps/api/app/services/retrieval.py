@@ -48,7 +48,10 @@ MIN_KEYWORD_COVERAGE = 0.34
 
 # ...and must contain at least this many distinct terms, so a question
 # with many terms cannot be "answered" by a chunk matching only one of
-# them.
+# them. When the question has only 2-3 content terms, a chunk matching
+# just one is legitimately on-topic, so this floor is not applied below
+# 4 terms (applies via ``min(MIN_KEYWORD_TERMS, len(terms))`` only when
+# len(terms) >= 4 — see _keyword_search).
 MIN_KEYWORD_TERMS = 2
 
 __all__ = [
@@ -193,7 +196,7 @@ class RetrievalService:
             matched, coverage = term_coverage(text, terms)
             if coverage < MIN_KEYWORD_COVERAGE:
                 continue
-            if len(matched) < min(MIN_KEYWORD_TERMS, len(terms)):
+            if len(terms) >= 4 and len(matched) < min(MIN_KEYWORD_TERMS, len(terms)):
                 continue
             scored.append(
                 (coverage, len(matched), chunk.keyword_score or 0.0, chunk)

@@ -29,6 +29,7 @@ from app.core.exceptions import RetrievalDatabaseError
 from app.db.models import RetrievedChunk
 from app.services.language import LANGUAGE_INSTRUCTION, detect_language
 from app.services.llm import LLMProvider
+from app.services.query import plan_terms
 from app.services.retrieval import RetrievalService
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,24 @@ ABSTAIN_MESSAGE = (
     "the official college website."
 )
 
+# A message with no planned content terms ("hi", "hello", "thanks", "ok")
+# carries no factual college question, so it should be answered
+# conversationally by the model instead of abstaining with a document
+# message. Factual questions always have content terms, so they never
+# take this path — they stay grounded in retrieved evidence.
+CONVERSATIONAL_SYSTEM_PROMPT = SYSTEM_PROMPT + """
+
+The student just greeted you or made small talk — there is no factual
+question here. Reply briefly and warmly in their language, say what you
+can help with (college admissions, exams, notices, procedures), and
+invite their question. Make no factual claim about the college and add
+no citation."""
+
+CONVERSATIONAL_FALLBACK = (
+    "Hi! I'm GPT-SJC, your college helpdesk. I can help with admissions, "
+    "examinations, and college notices — what would you like to know?"
+)
+
 
 @dataclass
 class Citation:
@@ -91,6 +110,7 @@ class Outcome(str, Enum):
     RETRIEVAL_DATABASE_FAILURE = "retrieval_database_failure"  # DB/RPC error (typed, propagated from repository)
     GENERATION_PROVIDER_FAILURE = "generation_provider_failure"  # LLM errored or returned empty
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"  # evidence present but answer declined/empty after generation
+    CONVERSATIONAL = "conversational"  # greeting/small-talk answered by the LLM directly, no document claim
 
 
 @dataclass
@@ -142,6 +162,8 @@ class AnswerService:
                 answer=ABSTAIN_MESSAGE, abstained=True, language=language,
                 outcome=Outcome.NO_APPROVED_EVIDENCE,
             )
+        if not plan_terms(cleaned):
+            return self._conversational(cleaned, language=language)
 
         outcome, hits = self._retrieve(cleaned, top_k=top_k, category=category)
         if outcome is not None:
@@ -232,6 +254,9 @@ class AnswerService:
                 outcome=Outcome.NO_APPROVED_EVIDENCE,
             )
             return
+        if not plan_terms(cleaned):
+            yield from self._conversational_stream(cleaned, language=language)
+            return
 
         outcome, hits = self._retrieve(cleaned, top_k=top_k, category=category)
         if outcome is not None:
@@ -321,6 +346,50 @@ class AnswerService:
             evidence_used=len(evidence),
             language=language,
         )
+
+    # -- conversational path (greetings / small talk, no factual claim) -----
+    @staticmethod
+    def _conversational_prompt(question: str, language: str) -> str:
+        instruction = LANGUAGE_INSTRUCTION.get(language, LANGUAGE_INSTRUCTION["en"])
+        return f"Student message: {question}\n\n{instruction}"
+
+    def _conversational(self, question: str, *, language: str) -> AnswerResult:
+        user = self._conversational_prompt(question, language)
+        try:
+            raw = self._llm.generate(system=CONVERSATIONAL_SYSTEM_PROMPT, user=user)
+        except Exception as exc:  # noqa: BLE001 - degrade gracefully, never leak
+            logger.warning("outcome=generation_provider_failure conversational: %s: %s", type(exc).__name__, exc)
+            return AnswerResult(answer=CONVERSATIONAL_FALLBACK, language=language, outcome=Outcome.CONVERSATIONAL)
+        answer = (raw or "").strip()
+        return AnswerResult(
+            answer=answer or CONVERSATIONAL_FALLBACK,
+            abstained=False,
+            evidence_used=0,
+            language=language,
+            outcome=Outcome.CONVERSATIONAL,
+        )
+
+    def _conversational_stream(self, question: str, *, language: str) -> Iterator[AnswerResult]:
+        user = self._conversational_prompt(question, language)
+        stream_fn = getattr(self._llm, "stream", None)
+        accumulated = ""
+        try:
+            if callable(stream_fn):
+                pieces = stream_fn(system=CONVERSATIONAL_SYSTEM_PROMPT, user=user)
+            else:
+                generated = self._llm.generate(system=CONVERSATIONAL_SYSTEM_PROMPT, user=user)
+                pieces = iter(w + " " for w in generated.split(" "))
+            for piece in pieces:
+                if not piece:
+                    continue
+                accumulated += piece
+                yield AnswerResult(answer=accumulated, abstained=False, evidence_used=0, language=language, outcome=Outcome.CONVERSATIONAL)
+        except Exception as exc:  # noqa: BLE001 - degrade gracefully, never leak
+            logger.warning("outcome=generation_provider_failure conversational_stream: %s: %s", type(exc).__name__, exc)
+            yield AnswerResult(answer=CONVERSATIONAL_FALLBACK, abstained=False, evidence_used=0, language=language, outcome=Outcome.CONVERSATIONAL)
+            return
+        final = accumulated.strip() or CONVERSATIONAL_FALLBACK
+        yield AnswerResult(answer=final, abstained=False, evidence_used=0, language=language, outcome=Outcome.CONVERSATIONAL)
 
     def _retrieve(
         self, question: str, *, top_k: int, category: str | None

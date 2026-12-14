@@ -53,7 +53,8 @@ class FakeLLMProvider:
                 excerpt = user[start + 1 : end].strip()
         if excerpt:
             return f"Based on the approved source: {excerpt[:200]} [1]"
-        return "I could not find this in the approved documents yet. [1]"
+        return (f"Hi! I'm GPT-SJC, your college helpdesk. I can help with admissions, "
+                f"examinations, and college notices \u2014 what would you like to know?")
 
     def stream(self, *, system: str, user: str) -> Iterator[str]:
         # Chunk the deterministic answer by words (each piece keeps its
