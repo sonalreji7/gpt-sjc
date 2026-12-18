@@ -73,6 +73,7 @@ STOPWORDS: frozenset[str] = frozenset(
     any all both each few more most other some such
     because while although though unless until
     of in on to
+    hello hi hey hey there good morning good afternoon good evening
     """.split()
 )
 

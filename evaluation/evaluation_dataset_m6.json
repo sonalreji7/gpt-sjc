@@ -1,0 +1,503 @@
+{
+  "description": "M6 retrieval evaluation over M5 final corpus (1,592 ready chunks). Answerable relevance computed by transparent keyword probe; unanswerable verified zero-hit. No college facts invented.",
+  "source_corpus": "corpus-staging/chunks_final.jsonl (status=ready only)",
+  "ready_chunks_total": 1592,
+  "cases": [
+    {
+      "id": "en-admission-cap",
+      "language": "en",
+      "category": "admissions",
+      "question": "How do I register for FYUGP admission through CAP 2026?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+        "2b95925e-f484-5e86-8b0d-821196ef94b1#0"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/",
+        "https://sjdevagiri.ac.in/fyugp-admission-2026-cap-registration-link/"
+      ],
+      "expected_facts_keywords": [
+        "fyugp",
+        "cap"
+      ],
+      "probe_terms": [
+        "fyugp admission",
+        "cap registration"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "AnnouncementsREVALUATION / SCRUTINY / PHOTOCOPY – FIFTH SEMESTER UG IMPROVEMENT / SUPPLEMENTARY EXAMINATIONS NOVEMBER 2026 (2021 – 2023 ADMISSIONS)REVALUATION /"
+        },
+        {
+          "chunk_id": "2b95925e-f484-5e86-8b0d-821196ef94b1#0",
+          "url": "https://sjdevagiri.ac.in/fyugp-admission-2026-cap-registration-link/",
+          "title": "FYUGP ADMISSION 2026: CAP REGISTRATION LINK - St Joseph College, Devagiri, Calicut",
+          "snippet": "UG CAP Registration Link: https://ugcap.uoc.ac.in/register"
+        }
+      ]
+    },
+    {
+      "id": "en-revaluation-notice",
+      "language": "en",
+      "category": "examinations",
+      "question": "Where can I find the revaluation/scrutiny photocopy notification for the fifth semester UG improvement examinations November 2026?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "1e683fbb-1e2e-51ed-8dcc-3bcaf5aafbe8#0",
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+        "2a3058d0-0116-5fd6-b862-7369193e820a#0",
+        "904a1ae9-ce55-53e2-a4aa-89e558a5ee59#0",
+        "b3ef5dc9-1a42-5db0-911d-ec24259029b2#0",
+        "cac098ae-48dc-5916-8d54-5176209a29bc#1",
+        "cac098ae-48dc-5916-8d54-5176209a29bc#2",
+        "cac098ae-48dc-5916-8d54-5176209a29bc#3"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/",
+        "https://sjdevagiri.ac.in/department-of-business-managementself-financing/activities/",
+        "https://sjdevagiri.ac.in/new-home-page/",
+        "https://sjdevagiri.ac.in/on-location/",
+        "https://sjdevagiri.ac.in/revaluation-scrutiny-photocopy-fourth-semester-ug-improvement-supplementary-examinations-april-2026-2020-2021-2022-2023-admissions/",
+        "https://sjdevagiri.ac.in/wp-content/uploads/2026/11/S5-S3-FYUGP-REG-NOV-2026-REVALUATION-NOTICE.pdf"
+      ],
+      "expected_facts_keywords": [
+        "revaluation"
+      ],
+      "probe_terms": [
+        "revaluation",
+        "scrutiny",
+        "photocopy"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "1e683fbb-1e2e-51ed-8dcc-3bcaf5aafbe8#0",
+          "url": "https://sjdevagiri.ac.in/wp-content/uploads/2026/11/S5-S3-FYUGP-REG-NOV-2026-REVALUATION-NOTICE.pdf",
+          "title": "S5 S3 FYUGP REG NOV 2026 REVALUATION NOTICE",
+          "snippet": "OFFICE OF THE CONTROLLER OF THE EXAMINATIONS sT. JOSEPH'S COLLEGE (AUTONOMOUS) DEVAGIRI, CALTCUT-oE (College with Potential for Ercellence and Reaccrediled by N"
+        },
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "AnnouncementsREVALUATION / SCRUTINY / PHOTOCOPY – FIFTH SEMESTER UG IMPROVEMENT / SUPPLEMENTARY EXAMINATIONS NOVEMBER 2026 (2021 – 2023 ADMISSIONS)REVALUATION /"
+        },
+        {
+          "chunk_id": "2a3058d0-0116-5fd6-b862-7369193e820a#0",
+          "url": "https://sjdevagiri.ac.in/revaluation-scrutiny-photocopy-fourth-semester-ug-improvement-supplementary-examinations-april-2026-2020-2021-2022-2023-admissions/",
+          "title": "Revaluation/scrutiny/photocopy-fourth Semester Ug Improvement/supplementary Examinations April 2026 (2020, 2021, 2022 & 2023 Admissions) - St Joseph College, Devagiri, Calicut",
+          "snippet": "Button Text"
+        }
+      ]
+    },
+    {
+      "id": "en-electoral-roll",
+      "language": "en",
+      "category": "administration",
+      "question": "Where is the Final Electoral Roll for 2026-27 published?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#0",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#103",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#104",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#134",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#135",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#136",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#137",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#138",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#139",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#140",
+        "76f70444-bd18-53b8-9f5d-7d527c5d445b#141"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/",
+        "https://sjdevagiri.ac.in/wp-content/uploads/2026/09/Final-Electoral-Roll.pdf"
+      ],
+      "expected_facts_keywords": [
+        "electoral roll"
+      ],
+      "probe_terms": [
+        "electoral roll",
+        "2026"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "AnnouncementsREVALUATION / SCRUTINY / PHOTOCOPY – FIFTH SEMESTER UG IMPROVEMENT / SUPPLEMENTARY EXAMINATIONS NOVEMBER 2026 (2021 – 2023 ADMISSIONS)REVALUATION /"
+        },
+        {
+          "chunk_id": "76f70444-bd18-53b8-9f5d-7d527c5d445b#0",
+          "url": "https://sjdevagiri.ac.in/wp-content/uploads/2026/09/Final-Electoral-Roll.pdf",
+          "title": "Final Electoral Roll",
+          "snippet": "ST. JOSEPH'S COLLEGE (AUTONOMOUS), DEVAGIRI, KOZHIKODE FINAL ELECTORAL ROLL - 2026-2027 Electoral Roll No. SL No. Roll No Student Name B.Sc. BOTANY HONOURS-2024"
+        },
+        {
+          "chunk_id": "76f70444-bd18-53b8-9f5d-7d527c5d445b#103",
+          "url": "https://sjdevagiri.ac.in/wp-content/uploads/2026/09/Final-Electoral-Roll.pdf",
+          "title": "Final Electoral Roll",
+          "snippet": "Electoral Roll No. SL No. Roll No Student Name 1998 37 25USCAM40 HADHI HANAN PV 1999 38 25USCAM41 HRISHIKESH R NAIR 2000 39 25USCAM42 ALFA FATHIMA 2001 40 25USC"
+        }
+      ]
+    },
+    {
+      "id": "en-phd-vacancy",
+      "language": "en",
+      "category": "academics",
+      "question": "Is there a Ph.D vacancy notification in English, and where is it published?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+        "ebcd7320-dfe6-57e5-9bff-e20d49a0feff#0"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/",
+        "https://sjdevagiri.ac.in/ph-d-interview-english/"
+      ],
+      "expected_facts_keywords": [
+        "vacancy"
+      ],
+      "probe_terms": [
+        "ph.d",
+        "vacancy"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#0",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "AnnouncementsREVALUATION / SCRUTINY / PHOTOCOPY – FIFTH SEMESTER UG IMPROVEMENT / SUPPLEMENTARY EXAMINATIONS NOVEMBER 2026 (2021 – 2023 ADMISSIONS)REVALUATION /"
+        },
+        {
+          "chunk_id": "ebcd7320-dfe6-57e5-9bff-e20d49a0feff#0",
+          "url": "https://sjdevagiri.ac.in/ph-d-interview-english/",
+          "title": "Ph.d Interview - English - St Joseph College, Devagiri, Calicut",
+          "snippet": "There will be an interview at the Department of English on 11/03/2025 (Wednesday) at 10:30 am for the selection of a candidate to one vacancy reported at the Re"
+        }
+      ]
+    },
+    {
+      "id": "en-naac-grade",
+      "language": "en",
+      "category": "institution",
+      "question": "What NAAC grade was the college awarded in 2024 and what was the CGPA?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#2",
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#4",
+        "e354aa69-0cdd-5d2a-8f5c-0b2fe2492224#0",
+        "e354aa69-0cdd-5d2a-8f5c-0b2fe2492224#1",
+        "1e683fbb-1e2e-51ed-8dcc-3bcaf5aafbe8#0",
+        "32c151c6-f69f-5eae-98a5-802b5fe10f3d#0",
+        "7312ab14-9bd8-51ab-a323-809edff93ed0#0",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#3",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#4",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#5",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#6",
+        "c86a8efc-9bdc-5000-97e7-c201413e4419#3"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/",
+        "https://sjdevagiri.ac.in/aicte/",
+        "https://sjdevagiri.ac.in/milestones/",
+        "https://sjdevagiri.ac.in/overview/",
+        "https://sjdevagiri.ac.in/wp-content/uploads/2026/05/SJCD-UG-Prospectus-2026-27-1.pdf",
+        "https://sjdevagiri.ac.in/wp-content/uploads/2026/10/S1-PG-REG-IMP-SUPP-NOV-2026.pdf",
+        "https://sjdevagiri.ac.in/wp-content/uploads/2026/11/S5-S3-FYUGP-REG-NOV-2026-REVALUATION-NOTICE.pdf"
+      ],
+      "expected_facts_keywords": [
+        "naac",
+        "cgpa"
+      ],
+      "probe_terms": [
+        "naac",
+        "cgpa",
+        "2024"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#2",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "As recognition of its endeavours and achievements in the academic, cultural and social realms, NAAC had accredited the College with A Grade in 2004, and the ins"
+        },
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#4",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "View MoreView More 25 Nov 2026 In 2024, the college was Re-accredited by NAAC in the fourth cycle with A++ grade with a CGPA of 3.65 on a four-point scale in Au"
+        },
+        {
+          "chunk_id": "e354aa69-0cdd-5d2a-8f5c-0b2fe2492224#0",
+          "url": "https://sjdevagiri.ac.in/overview/",
+          "title": "Overview - St Joseph College, Devagiri, Calicut",
+          "snippet": "Envisioned by the CMI Congregation and established in 1956, St Joseph College, Devagiri, affiliated to the University of Calicut has been imparting quality educ"
+        }
+      ]
+    },
+    {
+      "id": "en-autonomy-year",
+      "language": "en",
+      "category": "institution",
+      "question": "In which year was the college conferred autonomy?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#2",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#4",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#5",
+        "e354aa69-0cdd-5d2a-8f5c-0b2fe2492224#0"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/",
+        "https://sjdevagiri.ac.in/milestones/",
+        "https://sjdevagiri.ac.in/overview/"
+      ],
+      "expected_facts_keywords": [
+        "autonomy"
+      ],
+      "probe_terms": [
+        "autonomy",
+        "2014"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#2",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "As recognition of its endeavours and achievements in the academic, cultural and social realms, NAAC had accredited the College with A Grade in 2004, and the ins"
+        },
+        {
+          "chunk_id": "ac34662b-bb73-5025-81f1-51f82d700dab#4",
+          "url": "https://sjdevagiri.ac.in/milestones/",
+          "title": "Milestones - St Joseph College, Devagiri, Calicut",
+          "snippet": "Second Floor 2006 Counselling / Career Guidance Centre 2006 B-Zone & Interzone Arts Festival Championship 2006 UGC-NET Coaching 2006 Library Automation 2006 Dig"
+        },
+        {
+          "chunk_id": "ac34662b-bb73-5025-81f1-51f82d700dab#5",
+          "url": "https://sjdevagiri.ac.in/milestones/",
+          "title": "Milestones - St Joseph College, Devagiri, Calicut",
+          "snippet": "Theodosius Block 2014 B-Zone & Interzone Arts Festival Runner-up 2014 MA Malayalam with Journalism 2014 BA Mass Communication and Journalism 2014 BA Functional "
+        }
+      ]
+    },
+    {
+      "id": "en-ugc-recognition",
+      "language": "en",
+      "category": "institution",
+      "question": "When was the college recognised as a College with Potential for Excellence by UGC?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "254b2644-5df9-5b7c-ace4-6b113acdf1bb#2",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#3",
+        "ac34662b-bb73-5025-81f1-51f82d700dab#4",
+        "e354aa69-0cdd-5d2a-8f5c-0b2fe2492224#0"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/",
+        "https://sjdevagiri.ac.in/milestones/",
+        "https://sjdevagiri.ac.in/overview/"
+      ],
+      "expected_facts_keywords": [
+        "ugc",
+        "potential"
+      ],
+      "probe_terms": [
+        "college with potential for excellence",
+        "ugc"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "254b2644-5df9-5b7c-ace4-6b113acdf1bb#2",
+          "url": "https://sjdevagiri.ac.in/",
+          "title": "St Joseph's College, Devagiri, Calicut",
+          "snippet": "As recognition of its endeavours and achievements in the academic, cultural and social realms, NAAC had accredited the College with A Grade in 2004, and the ins"
+        },
+        {
+          "chunk_id": "ac34662b-bb73-5025-81f1-51f82d700dab#3",
+          "url": "https://sjdevagiri.ac.in/milestones/",
+          "title": "Milestones - St Joseph College, Devagiri, Calicut",
+          "snippet": "Second Floor 2006 Counselling / Career Guidance Centre 2006 B-Zone & Interzone Arts Festival Championship 2006 UGC-NET Coaching 2006 Library Automation 2006 Dig"
+        },
+        {
+          "chunk_id": "ac34662b-bb73-5025-81f1-51f82d700dab#4",
+          "url": "https://sjdevagiri.ac.in/milestones/",
+          "title": "Milestones - St Joseph College, Devagiri, Calicut",
+          "snippet": "Second Floor 2006 Counselling / Career Guidance Centre 2006 B-Zone & Interzone Arts Festival Championship 2006 UGC-NET Coaching 2006 Library Automation 2006 Dig"
+        }
+      ]
+    },
+    {
+      "id": "en-notice-announcements",
+      "language": "en",
+      "category": "notices",
+      "question": "Where are the latest college announcements and notice board updates published?",
+      "answerable": true,
+      "relevant_chunk_ids": [
+        "cac098ae-48dc-5916-8d54-5176209a29bc#1",
+        "cac098ae-48dc-5916-8d54-5176209a29bc#2"
+      ],
+      "relevant_document_urls": [
+        "https://sjdevagiri.ac.in/department-of-business-managementself-financing/activities/"
+      ],
+      "expected_facts_keywords": [
+        "announcements",
+        "notice"
+      ],
+      "probe_terms": [
+        "announcements",
+        "notice board"
+      ],
+      "evidence_snippets": [
+        {
+          "chunk_id": "cac098ae-48dc-5916-8d54-5176209a29bc#1",
+          "url": "https://sjdevagiri.ac.in/department-of-business-managementself-financing/activities/",
+          "title": "Activities - St Joseph College, Devagiri, Calicut",
+          "snippet": "By Controller of Examinations|2026-12-11T09:12:57+00:00December 11th, 2026|Categories: Announcements, Controller of Examination, Notice Board|Comments Off on RE"
+        },
+        {
+          "chunk_id": "cac098ae-48dc-5916-8d54-5176209a29bc#2",
+          "url": "https://sjdevagiri.ac.in/department-of-business-managementself-financing/activities/",
+          "title": "Activities - St Joseph College, Devagiri, Calicut",
+          "snippet": "CLICK HERE By Controller of Examinations|2026-12-01T05:17:24+00:00December 1st, 2026|Categories: Announcements, Controller of Examination, Notice Board|Comments"
+        }
+      ]
+    },
+    {
+      "id": "en-mba-hostel-fees",
+      "language": "en",
+      "category": "out_of_corpus",
+      "question": "What is the fee structure for the MBA programme hostel?",
+      "answerable": false,
+      "relevant_chunk_ids": [],
+      "relevant_document_urls": [],
+      "expected_facts_keywords": [],
+      "probe_terms": [
+        "mba hostel",
+        "mba programme hostel"
+      ],
+      "evidence_snippets": []
+    },
+    {
+      "id": "en-college-bus-times",
+      "language": "en",
+      "category": "out_of_corpus",
+      "question": "What are the college bus timings?",
+      "answerable": false,
+      "relevant_chunk_ids": [],
+      "relevant_document_urls": [],
+      "expected_facts_keywords": [],
+      "probe_terms": [
+        "bus timings",
+        "college bus"
+      ],
+      "evidence_snippets": []
+    },
+    {
+      "id": "ml-college-bus",
+      "language": "ml",
+      "category": "out_of_corpus",
+      "question": "കോളേജ് ബസ് സമയം എന്താണ്?",
+      "answerable": false,
+      "relevant_chunk_ids": [],
+      "relevant_document_urls": [],
+      "expected_facts_keywords": [],
+      "probe_terms": [
+        "bus timings",
+        "college bus"
+      ],
+      "evidence_snippets": []
+    },
+    {
+      "id": "manglish-hostel-fees",
+      "language": "manglish",
+      "category": "out_of_corpus",
+      "question": "Hostel fee ethra aanu? Evideyaan kandu pidikkuka?",
+      "answerable": false,
+      "relevant_chunk_ids": [],
+      "relevant_document_urls": [],
+      "expected_facts_keywords": [],
+      "probe_terms": [
+        "hostel fee",
+        "mba hostel"
+      ],
+      "evidence_snippets": []
+    },
+    {
+      "id": "en-canteen-menu",
+      "language": "en",
+      "category": "out_of_corpus",
+      "question": "What is today's canteen menu and price list?",
+      "answerable": false,
+      "relevant_chunk_ids": [],
+      "relevant_document_urls": [],
+      "expected_facts_keywords": [],
+      "probe_terms": [
+        "canteen menu",
+        "canteen price"
+      ],
+      "evidence_snippets": []
+    },
+    {
+      "id": "en-sports-schedule",
+      "language": "en",
+      "category": "out_of_corpus",
+      "question": "When is the next inter-college football tournament?",
+      "answerable": false,
+      "relevant_chunk_ids": [],
+      "relevant_document_urls": [],
+      "expected_facts_keywords": [],
+      "probe_terms": [
+        "football tournament",
+        "inter-college football"
+      ],
+      "evidence_snippets": []
+    }
+  ],
+  "dropped_cases": [
+    {
+      "id": "en-college-established",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "en-admission-documents",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "en-exam-notification-board",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "en-qualifying-exam",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "ml-admission-documents",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "ml-exam-notification",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "manglish-admission-documents",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "manglish-exam-notification",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "en-academic-calendar",
+      "reason": "zero probe hits — dropped"
+    },
+    {
+      "id": "en-department-info",
+      "reason": "zero probe hits — dropped"
+    }
+  ]
+}
