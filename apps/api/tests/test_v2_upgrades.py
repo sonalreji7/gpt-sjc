@@ -480,3 +480,70 @@ def test_rrf_fuse_assigns_score_to_keyword_only_hits():
     assert kw_hit.fusion_score > 0.0
     # Rank-1 keyword hit ties rank-1 semantic hit — must be in top 2, never last.
     assert kw_hit.content_id in {fused[0].content_id, fused[1].content_id}
+
+
+def test_query_expansion_typos_manglish_and_malayalam_bridge():
+    from app.services.query import build_group_fts_query, group_coverage, plan_search_groups
+
+    # Chitchat expansion
+    assert is_chitchat("thank you so much") is True
+    assert is_chitchat("thanks a lot") is True
+
+    # Manglish detection
+    for q in (
+        "christmas holiday enna",
+        "cs department hod aara",
+        "college principal aaraanu",
+        "scholarship kittumo college il",
+        "computer science il ethokke course undu",
+        "sports day ennu aanu",
+        "dr anima aaraanu",
+        "nss unit details ethaanu",
+    ):
+        assert detect_language(q) == "manglish", f"expected manglish: {q}"
+
+    # Abbreviations & typos normalize cleanly without hurting coverage
+    cs_groups = plan_search_groups("who is cs dept hod")
+    assert ("computer",) in cs_groups and ("science",) in cs_groups
+    assert ("department",) in cs_groups
+    assert ("head", "hod") in cs_groups
+    _, cov = group_coverage(
+        "Dr. Anima P. Head of the Department of Computer Science", cs_groups
+    )
+    assert cov == 1.0
+
+    typo_groups = plan_search_groups("admision documnts reqired for intervw")
+    assert ("admission",) in typo_groups
+    assert ("documents",) in typo_groups
+    assert ("required",) in typo_groups
+    assert ("interview",) in typo_groups
+
+    xmas_groups = plan_search_groups("cristmas holidys 2026")
+    assert ("christmas",) in xmas_groups
+    assert ("holidays", "holiday") in xmas_groups
+    assert "christmas" in build_group_fts_query(xmas_groups)
+
+    # Manglish filler words stripped from FTS groups
+    mg_groups = plan_search_groups("christmas holiday enna")
+    assert mg_groups == [("christmas",), ("holiday", "holidays")]
+
+    # Malayalam campus query bridges to English concepts
+    ml_groups = plan_search_groups("ക്രിസ്മസ് അവധി എന്നാണ് തുടങ്ങുന്നത്?")
+    assert ml_groups == [("christmas",), ("holiday", "holidays")]
+    _, ml_cov = group_coverage("Dec 19: Christmas Holidays begin", ml_groups)
+    assert ml_cov == 1.0
+
+    # Lowercase academic short tokens survive
+    sem_groups = plan_search_groups("s5 ug ese exm date")
+    assert ("fifth", "s5") in sem_groups
+    assert ("ug",) in sem_groups
+    assert ("exam", "examination") in sem_groups
+
+    # Unseen single-edit typo caught by fuzzy match without mangling names
+    assert plan_search_groups("scholaship") == [("scholarship",)]
+    assert plan_search_groups("who is dr anima") == [("anima",)]
+    assert plan_search_groups("library eppo thurakkum") == [
+        ("library",),
+        ("hours", "open", "opening", "timings"),
+    ]
+    assert plan_search_groups("sprts day date dec")[-1] == ("december", "dec")

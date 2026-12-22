@@ -29,9 +29,9 @@ from ingestion.embeddings.provider import EmbeddingProvider
 from app.core.exceptions import RetrievalDatabaseError  # noqa: F401 - re-exported contract
 from app.db.models import RetrievedChunk
 from app.services.query import (
-    build_fts_query,
-    plan_terms,
-    term_coverage,
+    build_group_fts_query,
+    group_coverage,
+    plan_search_groups,
 )
 
 if TYPE_CHECKING:
@@ -229,11 +229,11 @@ class RetrievalService:
         substantial overlap is a candidate, then rerank by how much of the
         question each candidate actually covers.
         """
-        terms = plan_terms(query)
-        if not terms:
+        groups = plan_search_groups(query)
+        if not groups:
             return []
 
-        fts_query = build_fts_query(terms)
+        fts_query = build_group_fts_query(groups)
         if not fts_query:
             return []
 
@@ -254,10 +254,10 @@ class RetrievalService:
                 f"{chunk.document_title or ''} {chunk.section_path or ''} "
                 f"{chunk.section_title or ''} {chunk.content}"
             )
-            matched, coverage = term_coverage(text, terms)
+            matched, coverage = group_coverage(text, groups)
             if coverage < MIN_KEYWORD_COVERAGE:
                 continue
-            if len(terms) >= 4 and len(matched) < min(MIN_KEYWORD_TERMS, len(terms)):
+            if len(groups) >= 4 and len(matched) < min(MIN_KEYWORD_TERMS, len(groups)):
                 continue
             scored.append(
                 (coverage, len(matched), chunk.keyword_score or 0.0, chunk)

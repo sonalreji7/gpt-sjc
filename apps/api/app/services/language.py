@@ -46,6 +46,8 @@ _MANGLISH_TOKENS = frozenset(
         "vendayo", "parayu", "parayamo", "nanni", "sugham",
         "entha", "enth", "enganeya", "aaru", "aarudeya",
         "evidenn", "ariyam", "ariyumo", "cheyyanam", "cheyyendathu",
+        "enna", "ennu", "aara", "aaraanu", "ethaanu", "ethokke",
+        "thudangum", "kazhinju",
     }
 )
 
@@ -58,6 +60,8 @@ _MANGLISH_STRONG_TOKENS = frozenset(
         "evideyaanu", "enthaanu", "enthanu", "ethra", "epzhaa", "epzha",
         "eppo", "eppoya", "thurakkum", "venadathu", "evideya", "enganeya",
         "cheyyendathu", "namaskaram",
+        "enna", "aara", "aaraanu", "ethaanu", "ethokke", "kittumo",
+        "thudangum", "kazhinju",
     }
 )
 
