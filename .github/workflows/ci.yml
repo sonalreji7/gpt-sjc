@@ -26,7 +26,7 @@ jobs:
 
       - name: Install backend + dev dependencies
         run: |
-          uv venv .venv
+          uv venv --clear .venv
           uv pip install --python .venv/bin/python -e "./apps/api[dev]"
 
       - name: Run pytest
