@@ -22,6 +22,21 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, urlunparse
 
+DEFAULT_DENY_PATH_SUBSTRINGS: tuple[str, ...] = (
+    "-test",
+    "test-page",
+    "about-me",
+    "hire-me",
+    "photography-home",
+    "new-home-page",
+    "rank-list",
+    "ranklist",
+    "electoral-roll",
+    "electoral_roll",
+    "selected-list",
+    "waiting-list-candidates",
+)
+
 
 @dataclass(frozen=True)
 class CrawlPolicy:
@@ -29,6 +44,7 @@ class CrawlPolicy:
     allowed_path_prefixes: tuple[str, ...] = ("/",)
     allow_subdomains: bool = False
     allowed_schemes: frozenset[str] = field(default=frozenset({"http", "https"}))
+    denied_path_substrings: tuple[str, ...] = DEFAULT_DENY_PATH_SUBSTRINGS
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -57,6 +73,9 @@ def is_url_allowed(url: str, policy: CrawlPolicy) -> bool:
     if not host or not _host_allowed(host, policy):
         return False
     path = parsed.path or "/"
+    low_path = path.lower()
+    if any(marker in low_path for marker in policy.denied_path_substrings):
+        return False
     return any(path.startswith(prefix) for prefix in policy.allowed_path_prefixes)
 
 

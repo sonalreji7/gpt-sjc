@@ -381,8 +381,10 @@ def test_chitchat_and_manglish_improvements():
     assert detect_language("Hostel fee ethra?") == "manglish"
     assert detect_language("Exam epzhaa?") == "manglish"
     assert detect_language("Library eppo thurakkum?") == "manglish"
-    assert "അംഗീകൃത" in abstain_message("ml")
-    assert "approved college documents" in abstain_message("manglish")
+    assert "0495-2355901" in abstain_message("en")
+    assert "0495-2355901" in abstain_message("ml")
+    assert "0495-2355901" in abstain_message("manglish")
+    assert detect_language("ennanu christmas holiday") == "manglish"
 
 
 def test_history_rewrites_followup_query():
@@ -577,3 +579,54 @@ def test_dual_lane_semantic_floor_keeps_crosslingual_and_drops_noise():
         embedding_failed=False,
     )
     assert kept == [strong_dual, sem_high]
+
+
+def test_ennanu_manglish_allowlist_denylist_and_standalone_no_rewrite():
+    from ingestion.crawler.allowlist import CrawlPolicy, is_url_allowed
+
+    from app.services.query import plan_search_groups
+
+    assert detect_language("ennanu christmas holiday") == "manglish"
+    assert plan_search_groups("ennanu christmas holiday") == [
+        ("christmas",),
+        ("holiday", "holidays"),
+    ]
+
+    policy = CrawlPolicy(allowed_hosts=frozenset({"sjdevagiri.ac.in"}))
+    assert is_url_allowed("https://sjdevagiri.ac.in/department-of-computer-science/", policy)
+    assert not is_url_allowed(
+        "https://sjdevagiri.ac.in/department-of-computer-science-test/", policy
+    )
+    assert not is_url_allowed(
+        "https://sjdevagiri.ac.in/wp-content/uploads/2026/09/Final-Electoral-Roll.pdf",
+        policy,
+    )
+    assert not is_url_allowed(
+        "https://sjdevagiri.ac.in/wp-content/uploads/2026/06/rank-list-ug.pdf", policy
+    )
+
+    rewrite_calls = 0
+
+    class _CountingLLM:
+        def generate(self, *, system: str, user: str) -> str:
+            nonlocal rewrite_calls
+            if "Rewrite the student's latest follow-up" in system:
+                rewrite_calls += 1
+                return "SHOULD NOT BE CALLED"
+            return "Answer"
+
+    class _SpyRet:
+        last_embedding_failed = False
+
+        def search(self, query: str, *, top_k: int = 5, category: str | None = None):  # noqa: ARG002
+            return []
+
+    svc = AnswerService(retrieval=_SpyRet(), llm=_CountingLLM())  # type: ignore[arg-type]
+    svc.ask(
+        "who is cs department hod",
+        history=[
+            HistoryTurn(role="user", content="ennanu christmas holiday"),
+            HistoryTurn(role="assistant", content="Dec 19"),
+        ],
+    )
+    assert rewrite_calls == 0

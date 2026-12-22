@@ -109,15 +109,18 @@ CHITCHAT_PATTERNS: frozenset[str] = frozenset(
 # (language detection still sees the raw text).
 MANGLISH_STOPWORDS: frozenset[str] = frozenset(
     {
-        "enna", "ennu", "eppo", "epzha", "epzhaa", "eppoya", "eppol", "evide",
-        "evideya", "evideyaanu", "evda", "aara", "aaraanu", "aaru", "aarudeya",
-        "aanu", "ano", "aano", "alle", "entha", "enthaanu", "enthanu", "ethaanu",
-        "enthokke", "ethokke", "enth", "ethra", "ethrayaanu", "engane", "enganeya",
-        "undu", "undo", "illa", "venam", "venda", "venadathu", "vendathu",
-        "kittum", "kittumo", "kittilla", "cheyyuka", "cheyyam", "cheyyanam",
-        "cheyyendathu", "thudangum", "kazhinju", "kazhinja",
-        "adaykkum", "nadakkum", "varum", "varumo", "varilla", "parayu",
-        "parayamo", "ariyam", "ariyumo", "oru", "innu", "naale", "il", "nu",
+        "enna", "ennanu", "ennu", "eppo", "eppozha", "eppozanu", "epzha",
+        "epzhaa", "eppoya", "eppol", "evide", "evideya", "evideyanu",
+        "evideyaanu", "evda", "aara", "aaranu", "aaraanu", "aaru", "aarudeya",
+        "aanu", "ano", "aano", "alle", "entha", "enthaanu", "enthanu",
+        "ethanu", "ethaanu", "enthokke", "ethokke", "enth", "ethra",
+        "ethrayaanu", "engane", "enganeya", "undu", "undoo", "undo", "illa",
+        "ille", "venam", "venda", "venadathu", "vendathu", "kittum", "kittumo",
+        "kittilla", "cheyyuka", "cheyyam", "cheyyanam", "cheyyande",
+        "cheyyendathu", "thudangum", "thudangunne", "thurakkunne",
+        "adaykkunne", "kazhinju", "kazhinja", "adaykkum", "nadakkum", "varum",
+        "varumo", "varilla", "parayu", "parayoo", "parayamo", "ariyam",
+        "ariyaamo", "ariyumo", "oru", "innu", "naale", "il", "nu",
         "details", "info",
     }
 )

@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     gemini_embedding_use_task_type: bool = False
 
     # Retrieval cache (in-process TTL cache; invalidated on doc review/delete).
-    retrieval_cache_ttl_seconds: int = Field(default=120, ge=0)
+    retrieval_cache_ttl_seconds: int = Field(default=300, ge=0)
     retrieval_cache_max_entries: int = Field(default=512, ge=0)
 
     # Answer abstention: minimum best semantic (cosine)

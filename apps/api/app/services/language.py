@@ -46,8 +46,10 @@ _MANGLISH_TOKENS = frozenset(
         "vendayo", "parayu", "parayamo", "nanni", "sugham",
         "entha", "enth", "enganeya", "aaru", "aarudeya",
         "evidenn", "ariyam", "ariyumo", "cheyyanam", "cheyyendathu",
-        "enna", "ennu", "aara", "aaraanu", "ethaanu", "ethokke",
-        "thudangum", "kazhinju",
+        "enna", "ennanu", "ennu", "aara", "aaranu", "aaraanu", "ethanu",
+        "ethaanu", "ethokke", "eppozha", "eppozanu", "evideyanu", "undoo",
+        "ille", "ariyaamo", "parayoo", "cheyyande", "thudangum", "thudangunne",
+        "thurakkunne", "adaykkunne", "kazhinju",
     }
 )
 
@@ -57,11 +59,12 @@ _MANGLISH_TOKENS = frozenset(
 _MANGLISH_MIN_TOKENS = 2
 _MANGLISH_STRONG_TOKENS = frozenset(
     {
-        "evideyaanu", "enthaanu", "enthanu", "ethra", "epzhaa", "epzha",
-        "eppo", "eppoya", "thurakkum", "venadathu", "evideya", "enganeya",
-        "cheyyendathu", "namaskaram",
-        "enna", "aara", "aaraanu", "ethaanu", "ethokke", "kittumo",
-        "thudangum", "kazhinju",
+        "evideyaanu", "evideyanu", "enthaanu", "enthanu", "ethra", "epzhaa",
+        "epzha", "eppo", "eppoya", "eppozha", "eppozanu", "thurakkum",
+        "thurakkunne", "thudangunne", "adaykkunne", "venadathu", "evideya",
+        "enganeya", "cheyyendathu", "namaskaram",
+        "enna", "ennanu", "aara", "aaranu", "aaraanu", "ethanu", "ethaanu",
+        "ethokke", "kittumo", "thudangum", "kazhinju", "ariyaamo",
     }
 )
 

@@ -139,7 +139,7 @@ function AssistantBubble({
         isStreaming ? " is-streaming" : ""
       }`}
     >
-      {turn.abstained && <p className="abstain-tag">No reliable source found</p>}
+      {turn.abstained && <p className="abstain-tag">Not in my verified docs yet</p>}
       <p className="answer-text">
         {revealed}
         {isStreaming && <span className="stream-caret" aria-hidden="true" />}

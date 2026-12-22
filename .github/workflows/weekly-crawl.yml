@@ -1,0 +1,72 @@
+name: Weekly Official Site Crawl
+
+on:
+  schedule:
+    # Sundays at 21:00 UTC (Monday 02:30 AM IST)
+    - cron: "0 21 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Fetch and report without ingesting into Supabase"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-crawl
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    name: Run polite crawl (lands as pending)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV: production
+      STORAGE_BACKEND: supabase
+      AI_PROVIDER: gemini
+      EMBEDDING_PROVIDER: gemini
+      EMBEDDING_DIM: "1024"
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      CRAWL_ALLOWED_HOSTS: ${{ vars.CRAWL_ALLOWED_HOSTS || 'sjdevagiri.ac.in' }}
+      CRAWL_SEEDS: ${{ vars.CRAWL_SEEDS || 'https://sjdevagiri.ac.in/' }}
+      CRAWL_PATH_PREFIXES: "/"
+      CRAWL_MAX_PAGES: "100"
+      CRAWL_MAX_DEPTH: "2"
+      CRAWL_DELAY_SECONDS: "1.0"
+      CRAWL_USE_SITEMAP: "true"
+      CRAWL_INGEST_HTML: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+
+      - name: Set up Python and dependencies
+        run: |
+          uv python install 3.12
+          uv venv --clear .venv --python 3.12
+          uv pip install --python .venv/bin/python -e "./apps/api"
+
+      - name: Check secrets configured
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$GEMINI_API_KEY" ]; then
+            echo "::notice::Required secrets (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY) are not set — running dry-run only."
+            echo "FORCE_DRY_RUN=true" >> "$GITHUB_ENV"
+          else
+            echo "FORCE_DRY_RUN=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run official site crawler
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ] || [ "$FORCE_DRY_RUN" = "true" ]; then
+            ARGS="--dry-run"
+          fi
+          .venv/bin/python scripts/run_crawl.py $ARGS

@@ -61,8 +61,8 @@ _CHROME_CLASS_MARKERS = (
 # and everything outside them (sidebars, mega-menus, footers) is dropped —
 # even plain <div> prose, which otherwise leaks as sections.
 _CONTENT_ROOT_CLASSES = (
-    "post-content", "entry-content", "fusion-text", "the-content",
-    "article-content", "page-content",
+    "post-content", "entry-content", "fusion-text", "fusion-title",
+    "the-content", "article-content", "page-content",
 )
 
 
