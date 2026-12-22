@@ -1,9 +1,9 @@
-name: Weekly Official Site Crawl
+name: Daily Official Site Crawl
 
 on:
   schedule:
-    # Sundays at 21:00 UTC (Monday 02:30 AM IST)
-    - cron: "0 21 * * 0"
+    # Daily at 21:00 UTC (02:30 AM IST)
+    - cron: "0 21 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
