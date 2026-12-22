@@ -83,7 +83,11 @@ def ask(
         cache_max_entries=settings.retrieval_cache_max_entries,
     )
     service = AnswerService(
-        retrieval=retrieval, llm=llm, min_semantic_score=settings.min_semantic_score
+        retrieval=retrieval,
+        llm=llm,
+        min_semantic_score=settings.min_semantic_score,
+        cache_ttl_seconds=settings.answer_cache_ttl_seconds,
+        cache_max_entries=settings.answer_cache_max_entries,
     )
     history = [HistoryTurn(role=t.role, content=t.content) for t in payload.history]
     result = service.ask(
@@ -132,15 +136,24 @@ def ask_stream(
         cache_max_entries=settings.retrieval_cache_max_entries,
     )
     service = AnswerService(
-        retrieval=retrieval, llm=llm, min_semantic_score=settings.min_semantic_score
+        retrieval=retrieval,
+        llm=llm,
+        min_semantic_score=settings.min_semantic_score,
+        cache_ttl_seconds=settings.answer_cache_ttl_seconds,
+        cache_max_entries=settings.answer_cache_max_entries,
     )
     history = [HistoryTurn(role=t.role, content=t.content) for t in payload.history]
 
     def events() -> Iterator[str]:
+        yield f"event: status\ndata: {json.dumps({'status': 'Checking college notices…'})}\n\n"
         last = None
+        sent_writing = False
         for partial in service.ask_stream(
             payload.question, top_k=payload.top_k, category=payload.category, history=history
         ):
+            if not sent_writing and partial.answer:
+                sent_writing = True
+                yield f"event: status\ndata: {json.dumps({'status': 'Writing reply…'})}\n\n"
             out = _to_out(partial)
             last = out
             yield f"data: {out.model_dump_json()}\n\n"

@@ -116,6 +116,7 @@ export async function askQuestionStream(
   opts: AskOptions | undefined,
   signal: AbortSignal | undefined,
   onPartial: (partial: AskResponse) => void,
+  onStatus?: (status: string) => void,
 ): Promise<AskResponse> {
   let res: Response;
   try {
@@ -153,11 +154,21 @@ export async function askQuestionStream(
     while ((idx = buffer.indexOf("\n\n")) >= 0) {
       const block = buffer.slice(0, idx);
       buffer = buffer.slice(idx + 2);
+      let eventName = "";
       for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+          continue;
+        }
         if (!line.startsWith("data:")) continue;
         const data = line.slice(5).trim();
         if (!data) continue;
         try {
+          if (eventName === "status") {
+            const parsed = JSON.parse(data) as { status?: string };
+            if (parsed?.status && onStatus) onStatus(parsed.status);
+            continue;
+          }
           const parsed = JSON.parse(data) as AskResponse & { done?: boolean };
           if (parsed && typeof parsed.answer === "string") {
             last = parsed;

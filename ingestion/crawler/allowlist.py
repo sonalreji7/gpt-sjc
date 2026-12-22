@@ -35,6 +35,7 @@ DEFAULT_DENY_PATH_SUBSTRINGS: tuple[str, ...] = (
     "electoral_roll",
     "selected-list",
     "waiting-list-candidates",
+    "computer-science-department-board-of-studies",
 )
 
 

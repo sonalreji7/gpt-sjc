@@ -377,6 +377,10 @@ class SupabaseRepository:
     Level Security still protects any direct client access.
     """
 
+    # Both search_similar and search_keyword RPCs enforce
+    # status='approved' AND is_current=true inside Postgres SQL.
+    rpc_enforces_approved = True
+
     def __init__(self, settings: Settings) -> None:
         try:
             from supabase import Client, create_client

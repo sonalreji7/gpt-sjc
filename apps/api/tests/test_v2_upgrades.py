@@ -630,3 +630,108 @@ def test_ennanu_manglish_allowlist_denylist_and_standalone_no_rewrite():
         ],
     )
     assert rewrite_calls == 0
+
+
+def test_groq_fallback_fast_chitchat_answer_cache_and_stale_bos_blocked(monkeypatch):
+    import json
+
+    from ingestion.crawler.allowlist import CrawlPolicy, is_url_allowed
+
+    from app.services.llm import FallbackLLMProvider, GroqLLMProvider
+    from app.services.retrieval import invalidate_retrieval_cache
+
+    # Stale CS BoS page blocked by default denylist
+    policy = CrawlPolicy(allowed_hosts=frozenset({"sjdevagiri.ac.in"}))
+    assert not is_url_allowed(
+        "https://sjdevagiri.ac.in/department-of-computer-science/"
+        "computer-science-department-board-of-studies/",
+        policy,
+    )
+
+    # Groq streaming sets reasoning_effort='none' for qwen/ models
+    seen_payloads: list[dict] = []
+
+    class _FakeStreamResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def raise_for_status(self):
+            pass
+
+        def iter_lines(self):
+            for tok in ("Hello ", "Devagiri!"):
+                yield "data: " + json.dumps({"choices": [{"delta": {"content": tok}}]})
+            yield "data: [DONE]"
+
+    class _FakeClient:
+        def __init__(self, **kwargs):  # noqa: ARG002
+            pass
+
+        def stream(self, method, url, headers=None, json=None):  # noqa: ARG002
+            seen_payloads.append(json)
+            return _FakeStreamResp()
+
+    monkeypatch.setattr(httpx, "Client", _FakeClient)
+    groq = GroqLLMProvider(api_key="gsk_test", model="qwen/qwen3.8-27b")
+    assert "".join(groq.stream(system="s", user="u")) == "Hello Devagiri!"
+    assert seen_payloads[0]["reasoning_effort"] == "none"
+
+    # FallbackLLMProvider falls back to secondary when primary raises
+    class _Broken:
+        def generate(self, *, system: str, user: str) -> str:
+            raise RuntimeError("groq down")
+
+        def stream(self, *, system: str, user: str):
+            raise RuntimeError("groq down")
+            yield  # pragma: no cover
+
+    fb = FallbackLLMProvider(_Broken(), FakeLLMProvider())
+    assert "GPT-SJC" in fb.generate(system="s", user="u")
+    assert "GPT-SJC" in "".join(fb.stream(system="s", user="u"))
+
+    # Instant chitchat never calls LLM; answer cache avoids second LLM call
+    llm_calls = 0
+
+    class _SpyLLM:
+        def generate(self, *, system: str, user: str) -> str:  # noqa: ARG002
+            nonlocal llm_calls
+            llm_calls += 1
+            return "Dr. Anima P. is the HoD [1]."
+
+    repo = InMemoryRepository()
+    doc = Document(
+        title="CS Overview",
+        source_type=SourceType.UPLOAD,
+        status=DocumentStatus.APPROVED,
+        is_current=True,
+    )
+    repo.create_document(doc)
+    repo.add_contents(
+        [
+            DocumentContent(
+                document_id=doc.id,
+                page_number=1,
+                chunk_index=0,
+                content="Dr. Anima P. is Head of Department of Computer Science.",
+                embedding=[1.0] * 1024,
+            )
+        ]
+    )
+    invalidate_retrieval_cache()
+    ret = RetrievalService(repository=repo, embedding_provider=FakeEmbeddingProvider(dim=1024))
+    ans = AnswerService(
+        retrieval=ret,
+        llm=_SpyLLM(),  # type: ignore[arg-type]
+        cache_ttl_seconds=60,
+    )
+    g = ans.ask("Hey")
+    assert g.abstained is False and llm_calls == 0
+    r1 = ans.ask("who is cs hod")
+    r2 = ans.ask("who is cs hod")
+    assert r1.answer == r2.answer and llm_calls == 1
+    invalidate_retrieval_cache()
+    ans.ask("who is cs hod")
+    assert llm_calls == 2
