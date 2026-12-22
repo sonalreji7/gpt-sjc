@@ -122,10 +122,10 @@ def _fuse(
         key = chunk.content_id or chunk.document_id  # type: ignore[assignment]
         existing = merged.get(key)  # type: ignore[arg-type]
         if existing is None:
+            chunk.fusion_score = chunk.fusion_score + 1.0 / (RRF_K + rank)
+            chunk.sources = tuple(sorted(set(chunk.sources) | {"keyword"}))
             merged[key] = chunk  # type: ignore[assignment]
             order[key] = len(order)  # type: ignore[arg-type]
-            chunk.keyword_score = chunk.keyword_score
-            chunk.sources = tuple(sorted(set(chunk.sources) | {"keyword"}))
         else:
             existing.fusion_score += 1.0 / (RRF_K + rank)
             existing.keyword_score = chunk.keyword_score

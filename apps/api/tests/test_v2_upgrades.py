@@ -452,3 +452,31 @@ def test_safe_httpx_transport_blocks_offhost_redirect(monkeypatch):
     except FetchError as exc:
         assert "allowlist" in str(exc)
     assert requested == ["https://sjc.example/start"]
+
+
+def test_rrf_fuse_assigns_score_to_keyword_only_hits():
+    import uuid
+
+    from app.db.models import RetrievedChunk
+    from app.services.retrieval import RRF_K, _fuse
+
+    sem_hits = [
+        RetrievedChunk(
+            content_id=uuid.uuid4(),
+            document_id=uuid.uuid4(),
+            content=f"sem {i}",
+            semantic_score=0.50 - i * 0.01,
+        )
+        for i in range(5)
+    ]
+    kw_hit = RetrievedChunk(
+        content_id=uuid.uuid4(),
+        document_id=uuid.uuid4(),
+        content="December 2026 Christmas Holidays begin",
+        keyword_score=0.35,
+    )
+    fused = _fuse(sem_hits, [kw_hit])
+    assert kw_hit.fusion_score == 1.0 / (RRF_K + 1)
+    assert kw_hit.fusion_score > 0.0
+    # Rank-1 keyword hit ties rank-1 semantic hit — must be in top 2, never last.
+    assert kw_hit.content_id in {fused[0].content_id, fused[1].content_id}
