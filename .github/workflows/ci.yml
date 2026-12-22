@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master, aws-backup]
+  push:
+    branches: [master, aws-backup, "feat/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (pytest, ruff, mypy, migrations, offline eval)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend + dev dependencies
+        run: |
+          uv venv --clear .venv
+          uv pip install --python .venv/bin/python -e "./apps/api[dev]"
+
+      - name: Run pytest
+        run: .venv/bin/python -m pytest apps/api/tests -q
+
+      - name: Run ruff
+        run: .venv/bin/ruff check apps/api ingestion evaluation scripts/run_crawl.py
+
+      - name: Run mypy
+        run: .venv/bin/mypy --config-file apps/api/pyproject.toml apps/api/app ingestion
+
+      - name: Check SQL migration invariants
+        run: .venv/bin/python scripts/check_migration.py
+
+      - name: Run offline RAG evaluation smoke check
+        run: .venv/bin/python evaluation/run_evaluation.py --offline --out /tmp/eval_offline.json
+
+  frontend:
+    name: Frontend (eslint, tsc, next build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+
+      - name: Build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.example.invalid
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+        run: npm run build

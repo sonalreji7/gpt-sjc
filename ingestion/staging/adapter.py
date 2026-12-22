@@ -100,7 +100,7 @@ def decode_jwt_ref(token: str) -> str:
     payload_b64 = parts[1] + "=" * (-len(parts[1]) % 4)
     try:
         payload = json.loads(base64.urlsafe_b64decode(payload_b64.encode()))
-    except Exception as exc:  # noqa: BLE001 - any decode failure fails closed
+    except Exception as exc:
         raise StagingTargetError("service-role JWT payload cannot be decoded") from exc
     if not isinstance(payload, dict):
         raise StagingTargetError("service-role JWT payload is not a JSON object")
@@ -448,7 +448,7 @@ class SupabaseStagingAdapter:
         env_file: str | None = None,
         app_env: str | None = None,
         allow_production: bool = False,
-    ) -> "SupabaseStagingAdapter":
+    ) -> SupabaseStagingAdapter:
         config = resolve_staging_config(env_file)
         return cls.from_config(
             config, app_env=app_env, allow_production=allow_production
@@ -461,7 +461,7 @@ class SupabaseStagingAdapter:
         *,
         app_env: str | None = None,
         allow_production: bool = False,
-    ) -> "SupabaseStagingAdapter":
+    ) -> SupabaseStagingAdapter:
         try:
             from supabase import create_client
         except ImportError as exc:  # pragma: no cover - environment dependent

@@ -47,7 +47,7 @@ class NoEmbedder:
 
     dim = 1024
 
-    def embed_texts(self, texts):  # noqa: ANN001 - provider protocol
+    def embed_texts(self, texts):
         raise RuntimeError("M6 option (b): embedding generation not authorized")
 
 

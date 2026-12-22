@@ -17,8 +17,6 @@ Run: .venv/bin/python evaluation/build_evaluation_m6.py
 from __future__ import annotations
 
 import json
-import re
-import sys
 from collections import Counter
 from pathlib import Path
 

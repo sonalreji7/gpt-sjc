@@ -25,8 +25,6 @@ from typing import Any
 
 import httpx
 import pytest
-
-from ingestion.staging import adapter as adapter_mod
 from ingestion.staging.adapter import (
     PRODUCTION_SENSITIVE_REF,
     StagingTargetError,

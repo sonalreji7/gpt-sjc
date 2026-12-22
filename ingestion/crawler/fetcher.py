@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_USER_AGENT = "GPT-SJC-Crawler/0.1 (+student helpdesk prototype; respects robots.txt)"
 MAX_BYTES_DEFAULT = 25 * 1024 * 1024
+MAX_REDIRECTS = 5
 
 
 @dataclass(frozen=True)
@@ -46,12 +47,81 @@ class FetchError(RuntimeError):
 Transport = Callable[[str, dict[str, str], float], tuple[str, str, bytes, int]]
 
 
-def httpx_transport(url: str, headers: dict[str, str], timeout: float) -> tuple[str, str, bytes, int]:
+def make_safe_httpx_transport(
+    policy: CrawlPolicy,
+    *,
+    max_bytes: int = MAX_BYTES_DEFAULT,
+    max_redirects: int = MAX_REDIRECTS,
+) -> Transport:
+    """Build an httpx transport that checks allowlist on every redirect hop
+    and enforces Content-Type / byte caps while streaming before buffering."""
+
+    def _transport(
+        url: str, headers: dict[str, str], timeout: float
+    ) -> tuple[str, str, bytes, int]:
+        from urllib.parse import urljoin
+
+        import httpx  # local import: keeps the crawler importable without httpx
+
+        current_url = url
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+            for _ in range(max_redirects + 1):
+                if not is_url_allowed(current_url, policy):
+                    raise FetchError(f"redirect left the allowlist: {url} -> {current_url}")
+                with client.stream("GET", current_url, headers=headers) as response:
+                    status = response.status_code
+                    if status in (301, 302, 303, 307, 308):
+                        location = response.headers.get("location")
+                        if not location:
+                            raise FetchError(f"redirect missing Location header for {current_url}")
+                        next_url = urljoin(str(response.url), location)
+                        if not is_url_allowed(next_url, policy):
+                            raise FetchError(f"redirect left the allowlist: {url} -> {next_url}")
+                        current_url = next_url
+                        continue
+                    ctype = response.headers.get("content-type", "")
+                    if status >= 400:
+                        return str(response.url), ctype, b"", status
+                    cl = response.headers.get("content-length")
+                    if cl and cl.isdigit() and int(cl) > max_bytes:
+                        raise FetchError(
+                            f"size: response too large ({cl} > {max_bytes}) for {current_url}"
+                        )
+                    ctype_low = ctype.lower()
+                    buf = bytearray()
+                    for chunk in response.iter_bytes():
+                        buf.extend(chunk)
+                        if len(buf) > max_bytes:
+                            raise FetchError(
+                                f"size: response too large (>{max_bytes}) for {current_url}"
+                            )
+                        if len(buf) >= 5 and not (
+                            ctype_low.startswith(("text/html", "application/pdf"))
+                            or bytes(buf[:5]) == b"%PDF-"
+                        ):
+                            raise FetchError(
+                                f"content_type: unsupported content-type {ctype!r} for {current_url}"
+                            )
+                    return str(response.url), ctype, bytes(buf), status
+            raise FetchError(f"redirect: too many redirects (>{max_redirects}) for {url}")
+
+    return _transport
+
+
+def httpx_transport(
+    url: str, headers: dict[str, str], timeout: float
+) -> tuple[str, str, bytes, int]:
+    """Legacy simple transport (prefer Fetcher default safe streaming transport)."""
     import httpx  # local import: keeps the crawler importable without httpx
 
-    with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
         response = client.get(url, headers=headers)
-        return str(response.url), response.headers.get("content-type", ""), response.content, response.status_code
+        return (
+            str(response.url),
+            response.headers.get("content-type", ""),
+            response.content,
+            response.status_code,
+        )
 
 
 class Fetcher:
@@ -62,7 +132,7 @@ class Fetcher:
         user_agent: str = DEFAULT_USER_AGENT,
         max_bytes: int = MAX_BYTES_DEFAULT,
         timeout: float = 30.0,
-        transport: Transport = httpx_transport,
+        transport: Transport | None = None,
         retries: int = 0,
         retry_backoff_seconds: float = 1.0,
     ) -> None:
@@ -70,7 +140,11 @@ class Fetcher:
         self._user_agent = user_agent
         self._max_bytes = max_bytes
         self._timeout = timeout
-        self._transport = transport
+        self._transport = (
+            transport
+            if transport is not None
+            else make_safe_httpx_transport(policy, max_bytes=max_bytes)
+        )
         self._retries = max(0, retries)
         self._retry_backoff = retry_backoff_seconds
 

@@ -113,12 +113,6 @@ def main() -> int:
         help="Maximum number of chunks to embed in this run (0 = no limit).",
     )
     parser.add_argument(
-        "--m7-only",
-        action="store_true",
-        default=True,
-        help="Only backfill chunks belonging to M7 corpus documents (default).",
-    )
-    parser.add_argument(
         "--manifest-out",
         default="/tmp/m7_embedding_backfill.json",
         help="Where to write the JSON run manifest.",
@@ -209,6 +203,11 @@ def main() -> int:
         ]
         try:
             vectors = _embed_with_retry(provider, texts)
+        except DailyQuotaExhausted as exc:
+            failed += len(rows) - (i)
+            errors.append(f"DailyQuotaExhausted: {exc}"[:300])
+            print(f"  ABORT remaining batches — daily quota exhausted: {exc}", flush=True)
+            break
         except Exception as exc:  # noqa: BLE001
             failed += len(batch)
             errors.append(f"{type(exc).__name__}: {exc}"[:300])

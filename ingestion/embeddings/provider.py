@@ -84,54 +84,99 @@ class FakeEmbeddingProvider:
 
 
 class GeminiEmbeddingProvider:
-    """Gemini embeddings via the Generative Language API (httpx)."""
+    """Gemini embeddings via the Generative Language API (pooled httpx + batching)."""
 
-    def __init__(self, *, api_key: str, model: str, dim: int, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model: str,
+        dim: int,
+        timeout: float = 30.0,
+        batch_size: int = 50,
+        use_task_type: bool = False,
+    ) -> None:
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is required for EMBEDDING_PROVIDER=gemini")
         self._api_key = api_key
         self._model = model
         self.dim = dim
         self._timeout = timeout
+        # Gemini batchEmbedContents caps at 100 requests per HTTP call.
+        self._batch_size = max(1, min(batch_size, 100))
+        self._use_task_type = use_task_type
+        self._client = None
 
-    def embed_texts(self, texts: list[str]) -> list[list[float]]:
+    def _get_client(self):
+        import httpx  # local import: heavy deps stay optional
+
+        if self._client is None:
+            self._client = httpx.Client(
+                timeout=self._timeout,
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+            )
+        return self._client
+
+    @staticmethod
+    def _normalize(vector: list[float]) -> list[float]:
+        norm = math.sqrt(sum(v * v for v in vector))
+        if norm == 0.0 or not math.isfinite(norm):
+            return vector
+        return [v / norm for v in vector]
+
+    def embed_texts(
+        self, texts: list[str], *, task_type: str | None = None
+    ) -> list[list[float]]:
+        if not texts:
+            return []
         import httpx  # local import: heavy deps stay optional
 
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
             f"{self._model}:batchEmbedContents"
         )
-        payload = {
-            "requests": [
-                {
+        effective_task = task_type if self._use_task_type else None
+        all_vectors: list[list[float]] = []
+        client = self._get_client()
+
+        for start in range(0, len(texts), self._batch_size):
+            batch = texts[start : start + self._batch_size]
+            requests_payload = []
+            for text in batch:
+                req: dict[str, object] = {
                     "model": f"models/{self._model}",
                     "content": {"parts": [{"text": text}]},
                     "outputDimensionality": self.dim,
                 }
-                for text in texts
-            ]
-        }
-        try:
-            with httpx.Client(timeout=self._timeout) as client:
+                if effective_task:
+                    req["taskType"] = effective_task
+                requests_payload.append(req)
+            try:
                 response = client.post(
                     url,
                     params={"key": self._api_key},
-                    json=payload,
+                    json={"requests": requests_payload},
                 )
                 response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
-            raise RuntimeError(
-                f"Gemini embedding API error ({exc.response.status_code}): "
-                "check GEMINI_API_KEY and model configuration"
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise RuntimeError(f"Gemini embedding request failed: {exc}") from exc
+            except httpx.HTTPStatusError as exc:
+                raise RuntimeError(
+                    f"Gemini embedding API error ({exc.response.status_code}): "
+                    "check GEMINI_API_KEY and model configuration"
+                ) from exc
+            except httpx.HTTPError as exc:
+                raise RuntimeError(f"Gemini embedding request failed: {exc}") from exc
 
-        data = response.json()
-        embeddings = data.get("embeddings", [])
-        if len(embeddings) != len(texts):
-            raise RuntimeError("Gemini embedding response length mismatch")
-        return [list(item["values"]) for item in embeddings]
+            data = response.json()
+            embeddings = data.get("embeddings", [])
+            if len(embeddings) != len(batch):
+                raise RuntimeError("Gemini embedding response length mismatch")
+            for item in embeddings:
+                vec = list(item["values"])
+                # Google recommends L2-normalizing reduced-dim (<3072) outputs.
+                if self.dim < 3072:
+                    vec = self._normalize(vec)
+                all_vectors.append(vec)
+        return all_vectors
 
 
 class LocalEmbeddingProvider:
@@ -165,6 +210,8 @@ def build_embedding_provider(settings) -> EmbeddingProvider:
             api_key=settings.gemini_api_key,
             model=settings.gemini_embedding_model,
             dim=settings.embedding_dim,
+            batch_size=getattr(settings, "embedding_batch_size", 50),
+            use_task_type=getattr(settings, "gemini_embedding_use_task_type", False),
         )
     if name == "local":
         return LocalEmbeddingProvider(

@@ -53,8 +53,8 @@ class FakeLLMProvider:
                 excerpt = user[start + 1 : end].strip()
         if excerpt:
             return f"Based on the approved source: {excerpt[:200]} [1]"
-        return (f"Hi! I'm GPT-SJC, your college helpdesk. I can help with admissions, "
-                f"examinations, and college notices \u2014 what would you like to know?")
+        return ("Hi! I'm GPT-SJC, your college helpdesk. I can help with admissions, "
+                "examinations, and college notices \u2014 what would you like to know?")
 
     def stream(self, *, system: str, user: str) -> Iterator[str]:
         # Chunk the deterministic answer by words (each piece keeps its
@@ -65,7 +65,7 @@ class FakeLLMProvider:
 
 
 class GeminiLLMProvider:
-    """Gemini generateContent via httpx (server-side only)."""
+    """Gemini generateContent via pooled httpx (server-side only)."""
 
     def __init__(self, *, api_key: str, model: str, timeout: float = 60.0) -> None:
         if not api_key:
@@ -73,6 +73,17 @@ class GeminiLLMProvider:
         self._api_key = api_key
         self._model = model
         self._timeout = timeout
+        self._client = None
+
+    def _get_client(self):
+        import httpx  # local import: heavy deps stay optional
+
+        if self._client is None:
+            self._client = httpx.Client(
+                timeout=self._timeout,
+                limits=httpx.Limits(max_connections=50, max_keepalive_connections=20),
+            )
+        return self._client
 
     def generate(self, *, system: str, user: str) -> str:
         import httpx  # local import: heavy deps stay optional
@@ -90,11 +101,10 @@ class GeminiLLMProvider:
             },
         }
         try:
-            with httpx.Client(timeout=self._timeout) as client:
-                response = client.post(
-                    url, params={"key": self._api_key}, json=payload
-                )
-                response.raise_for_status()
+            response = self._get_client().post(
+                url, params={"key": self._api_key}, json=payload
+            )
+            response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             raise RuntimeError(
                 f"Gemini API error ({exc.response.status_code}): "
@@ -127,37 +137,36 @@ class GeminiLLMProvider:
             },
         }
         try:
-            with httpx.Client(timeout=self._timeout) as client:
-                # ``alt=sse`` must be passed as a query parameter. httpx's
-                # ``params=`` REPLACES the whole query string, so carrying it
-                # in the URL string would silently drop it — the response
-                # would then be a single JSON array instead of an SSE
-                # stream, yielding no text and aborting every answer.
-                with client.stream(
-                    "POST",
-                    url,
-                    params={"key": self._api_key, "alt": "sse"},
-                    json=payload,
-                ) as response:
-                    response.raise_for_status()
-                    for line in response.iter_lines():
-                        if not line.startswith("data:"):
-                            continue
-                        body = line[len("data:") :].strip()
-                        if not body or body == "[DONE]":
-                            continue
-                        try:
-                            data = json.loads(body)
-                        except ValueError:
-                            continue
-                        try:
-                            parts = data["candidates"][0]["content"]["parts"]
-                        except (KeyError, IndexError, TypeError):
-                            continue
-                        for part in parts:
-                            text = part.get("text", "")
-                            if text:
-                                yield text
+            # ``alt=sse`` must be passed as a query parameter. httpx's
+            # ``params=`` REPLACES the whole query string, so carrying it
+            # in the URL string would silently drop it — the response
+            # would then be a single JSON array instead of an SSE
+            # stream, yielding no text and aborting every answer.
+            with self._get_client().stream(
+                "POST",
+                url,
+                params={"key": self._api_key, "alt": "sse"},
+                json=payload,
+            ) as response:
+                response.raise_for_status()
+                for line in response.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    body = line[len("data:") :].strip()
+                    if not body or body == "[DONE]":
+                        continue
+                    try:
+                        data = json.loads(body)
+                    except ValueError:
+                        continue
+                    try:
+                        parts = data["candidates"][0]["content"]["parts"]
+                    except (KeyError, IndexError, TypeError):
+                        continue
+                    for part in parts:
+                        text = part.get("text", "")
+                        if text:
+                            yield text
         except httpx.HTTPStatusError as exc:
             raise RuntimeError(
                 f"Gemini API error ({exc.response.status_code}): "

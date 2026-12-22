@@ -95,7 +95,28 @@ def _ingestion(
 # ----------------------------------------------------------------------
 # Routes
 # ----------------------------------------------------------------------
-@router.post("", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_admin)])
+async def _read_upload_bounded(file: UploadFile, max_bytes: int) -> bytes:
+    """Read an UploadFile incrementally so oversized bodies cannot exhaust RAM."""
+    chunks: list[bytes] = []
+    total = 0
+    chunk_size = 1024 * 1024
+    while True:
+        piece = await file.read(chunk_size)
+        if not piece:
+            break
+        total += len(piece)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds the maximum allowed size ({max_bytes} bytes).",
+            )
+        chunks.append(piece)
+    return b"".join(chunks)
+
+
+@router.post(
+    "", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_admin)]
+)
 async def upload_document(
     file: UploadFile = File(...),
     title: str = Form(default=""),
@@ -105,10 +126,13 @@ async def upload_document(
     storage: Storage = Depends(get_storage_dep),
     embedder: EmbeddingProvider = Depends(get_embedding_dep),
 ) -> DocumentOut:
-    data = await file.read()
+    data = await _read_upload_bounded(file, settings.max_upload_bytes)
     service = _ingestion(settings, repo, storage, embedder)
     try:
-        result = service.ingest_pdf(
+        from starlette.concurrency import run_in_threadpool
+
+        result = await run_in_threadpool(
+            service.ingest_pdf,
             data=data,
             filename=file.filename,
             title=title or (file.filename or "Untitled document"),
@@ -130,7 +154,7 @@ async def upload_document(
     return _to_out(result.document)
 
 
-@router.get("", response_model=list[DocumentOut])
+@router.get("", response_model=list[DocumentOut], dependencies=[Depends(require_admin)])
 def list_documents(
     status: DocumentStatus | None = Query(default=None),
     category: str | None = Query(default=None),
@@ -142,7 +166,7 @@ def list_documents(
     return [_to_out(d) for d in docs]
 
 
-@router.get("/{document_id}", response_model=DocumentOut)
+@router.get("/{document_id}", response_model=DocumentOut, dependencies=[Depends(require_admin)])
 def get_document(
     document_id: uuid.UUID,
     repo: Repository = Depends(get_repository),
@@ -153,7 +177,11 @@ def get_document(
     return _to_out(doc)
 
 
-@router.get("/{document_id}/chunks", response_model=list[ChunkOut])
+@router.get(
+    "/{document_id}/chunks",
+    response_model=list[ChunkOut],
+    dependencies=[Depends(require_admin)],
+)
 def list_chunks(
     document_id: uuid.UUID,
     repo: Repository = Depends(get_repository),
@@ -240,6 +268,9 @@ def review_document(
         )
     except Exception as exc:  # noqa: BLE001 - audit must never break the action
         logger.warning("Audit log write failed for document %s: %s", document_id, exc)
+    from app.services.retrieval import invalidate_retrieval_cache
+
+    invalidate_retrieval_cache()
     logger.info("Document %s reviewed: action=%s -> status=%s", document_id, action, updated.status)
     return _to_out(updated)
 
@@ -247,17 +278,43 @@ def review_document(
 @router.delete("/{document_id}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_document(
     document_id: uuid.UUID,
+    request: Request,
     repo: Repository = Depends(get_repository),
     storage: Storage = Depends(get_storage_dep),
 ) -> None:
     doc = repo.get_document(document_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found.")
+    file_deleted = False
     if doc.file_path:
         try:
             storage.delete(doc.file_path)
+            file_deleted = True
         except Exception as exc:  # noqa: BLE001 - best-effort file cleanup
             logger.warning("Failed to delete stored file for %s: %s", document_id, exc)
     # Archive rather than hard-delete: preserves history and releases the
     # content hash for a corrected re-upload.
     repo.archive_document(document_id)
+
+    identity = getattr(request.state, "admin_identity", None)
+    actor_kind = getattr(identity, "kind", "unconfigured-local")
+    actor_label = getattr(identity, "identifier", "local-dev")
+    try:
+        repo.add_audit_log(
+            AuditLog(
+                action="document.deleted",
+                document_id=document_id,
+                details={
+                    "actor_kind": actor_kind,
+                    "actor": actor_label,
+                    "new_status": DocumentStatus.ARCHIVED.value,
+                    "file_deleted": file_deleted,
+                },
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 - audit must never break the action
+        logger.warning("Audit log write failed for delete %s: %s", document_id, exc)
+
+    from app.services.retrieval import invalidate_retrieval_cache
+
+    invalidate_retrieval_cache()

@@ -58,7 +58,8 @@ def parse_pdf_bytes(data: bytes) -> ParsedPdf:
         result.metadata = {
             str(k): str(v) for k, v in meta.items() if v not in (None, "")
         }
-        for index, page in enumerate(doc, start=1):
+        for index in range(1, doc.page_count + 1):
+            page = doc.load_page(index - 1)
             text = page.get_text("text")
             result.pages.append(ParsedPage(page_number=index, text=text))
         if result.page_count == 0:

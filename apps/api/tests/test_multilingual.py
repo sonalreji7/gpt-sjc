@@ -51,8 +51,12 @@ def test_floor_disabled_at_zero():
 
 def test_floor_drops_weak_scored_keeps_keyword_only():
     weak, strong, kw = _chunk(0.10), _chunk(0.80), _chunk(None)
-    kept = _filter_by_semantic_floor([weak, strong, kw], 0.30)
-    assert kept == [strong, kw]
+    # Embedding outage: keyword-only hits stay alive so outages don't silence FTS.
+    kept_outage = _filter_by_semantic_floor([weak, strong, kw], 0.30, embedding_failed=True)
+    assert kept_outage == [strong, kw]
+    # Normal operation (embeddings succeeded): keyword-only hits cannot bypass floor.
+    kept_normal = _filter_by_semantic_floor([weak, strong, kw], 0.30, embedding_failed=False)
+    assert kept_normal == [strong]
 
 
 def test_floor_can_empty_all_scored_evidence():

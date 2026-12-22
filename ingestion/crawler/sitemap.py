@@ -36,9 +36,10 @@ def parse_sitemap(xml_text: str, *, base_url: str) -> tuple[list[str], list[str]
         return pages, nested
     kind = _localname(root.tag)
     for elem in root.iter():
-        if _localname(elem.tag) != "loc" or not (elem.text or "").strip():
+        loc = (elem.text or "").strip()
+        if _localname(elem.tag) != "loc" or not loc:
             continue
-        url = urljoin(base_url, elem.text.strip())
+        url = urljoin(base_url, loc)
         if kind == "sitemapindex":
             nested.append(url)
         else:

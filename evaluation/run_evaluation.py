@@ -42,17 +42,39 @@ RESULTS = REPO_ROOT / "evaluation" / "results.json"
 
 def _declines(answer: str) -> bool:
     low = answer.lower()
-    return ("could not find" in low or "couldn't find" in low
-            or "no information" in low or "not in the" in low
-            or "unable to find" in low or "does not contain" in low
-            or "do not contain" in low)
+    en_markers = (
+        "could not find", "couldn't find", "no information",
+        "not in the", "unable to find", "does not contain",
+        "do not contain",
+    )
+    ml_markers = (
+        "കണ്ടെത്താനായില്ല", "വിവരങ്ങൾ ഇല്ല", "വിവരം ഇല്ല",
+        "ലഭ്യമല്ല", "ഉറപ്പായ ഒരു ഉത്തരം നൽകാൻ കഴിയില്ല",
+    )
+    manglish_markers = (
+        "kandethaan kazhinjilla", "labhyamalla", "illa",
+    )
+    return (
+        any(m in low for m in en_markers)
+        or any(m in answer for m in ml_markers)
+        or any(m in low for m in manglish_markers)
+    )
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true", help="in-memory + fakes")
     ap.add_argument("--top-k", type=int, default=5)
+    ap.add_argument(
+        "--out",
+        default=None,
+        help="Output JSON path (defaults to /tmp/results_offline.json for --offline, "
+        "evaluation/results.json for live).",
+    )
     args = ap.parse_args()
+    out_path = Path(args.out) if args.out else (
+        Path("/tmp/results_offline.json") if args.offline else RESULTS
+    )
 
     cases = json.loads(DATASET.read_text(encoding="utf-8"))["cases"]
 
@@ -105,7 +127,8 @@ def main() -> int:
     # Shared lane metrics (evaluation/lane_metrics.py): single definition
     # of Recall@K / Precision@K / MRR / citation correctness and averaging.
     sys.path.insert(0, str(REPO_ROOT / "evaluation"))
-    from lane_metrics import aggregate, citation_correct, lane_metrics as lane_scores
+    from lane_metrics import aggregate, citation_correct
+    from lane_metrics import lane_metrics as lane_scores
 
     ingestion = IngestionService(
         settings=settings, repository=repo, storage=storage,
@@ -123,7 +146,8 @@ def main() -> int:
         repo.update_document(doc)
 
         retrieval = RetrievalService(repository=repo, embedding_provider=embedder)
-        svc = AnswerService(retrieval=retrieval, llm=llm)
+        floor = settings.min_semantic_score if live else 0.0
+        svc = AnswerService(retrieval=retrieval, llm=llm, min_semantic_score=floor)
 
         rows = []
         case_raw_hits = {}
@@ -154,9 +178,13 @@ def main() -> int:
                     "best_semantic_score": best_sem,
                 }
 
-            # Raw hits for threshold sweep simulation
-            sem_raw = repo.search_similar(embedder.embed_texts([q])[0], top_k=args.top_k * 2) if not retrieval.last_embedding_failed else []
-            kw_raw = repo.search_keyword(q, top_k=args.top_k * 2)
+            # Raw hits for threshold sweep simulation (uses query planner + coverage rerank)
+            sem_raw = (
+                retrieval.search_semantic(q, top_k=args.top_k * 2)
+                if not retrieval.last_embedding_failed
+                else []
+            )
+            kw_raw = retrieval.search_keyword_only(q, top_k=args.top_k * 2)
             case_raw_hits[case["id"]] = _fuse(sem_raw, kw_raw)
 
             hybrid_data = lanes["hybrid"]
@@ -221,7 +249,7 @@ def main() -> int:
             return aggregate([r["lanes"][lane] for r in items], key)
 
         # Per-language breakdown
-        languages = sorted(list(set(r["language_expected"] for r in rows)))
+        languages = sorted({r["language_expected"] for r in rows})
         language_breakdown = {}
         for lang in languages:
             lang_rows = [r for r in rows if r["language_expected"] == lang]
@@ -249,7 +277,7 @@ def main() -> int:
                 raw = case_raw_hits[case["id"]]
                 filtered = []
                 for chunk in raw:
-                    if chunk.semantic_score is None or chunk.semantic_score >= t:
+                    if chunk.semantic_score is not None and chunk.semantic_score >= t:
                         doc = repo.get_document(chunk.document_id)
                         status = getattr(doc.status, "value", doc.status) if doc else None
                         if doc is not None and status == "approved" and doc.is_current:
@@ -305,10 +333,13 @@ def main() -> int:
         summary["correct_non_abstain_answerable"] = 1 - summary["correct_non_abstain_answerable"] \
             if summary["correct_non_abstain_answerable"] is not None else None
 
-        RESULTS.write_text(json.dumps({"summary": summary, "rows": rows}, indent=2, ensure_ascii=False), encoding="utf-8")
+        out_path.write_text(
+            json.dumps({"summary": summary, "rows": rows}, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
 
         print(json.dumps(summary, indent=2, ensure_ascii=False))
-        print(f"\nWrote {RESULTS}")
+        print(f"\nWrote {out_path}")
         for r in rows:
             print(f"  {r['id']:<34} lang={r['language_detected']:<9} exp_page={r['expected_page']} "
                   f"pages={r['retrieved_pages']} sem={r['best_semantic_score']} abst={r['abstained']} "

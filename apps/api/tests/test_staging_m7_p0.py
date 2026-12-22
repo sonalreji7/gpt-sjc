@@ -20,10 +20,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-
 from ingestion.staging.adapter import (
-    FakeStagingAdapter,
     PRODUCTION_SENSITIVE_REF,
+    FakeStagingAdapter,
     StagingTargetError,
     SupabaseStagingAdapter,
     decode_jwt_ref,
@@ -173,7 +172,6 @@ def test_partial_batch_failure_retry_never_overwrites():
             self.calls += 1
             if self.calls == 1:
                 # Simulate partial landing: first row written, then error.
-                self.insert_documents.__wrapped__ if False else None
                 FakeStagingAdapter.insert_documents(self, rows[:1])
                 raise RuntimeError("simulated transient failure")
             return super().insert_documents(rows)
