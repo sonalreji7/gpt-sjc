@@ -263,7 +263,7 @@ def test_semantic_floor_blocks_keyword_only_when_embeddings_succeeded():
                 page_number=1,
                 chunk_index=0,
                 content="General college notice about hostel rules.",
-                embedding=[0.5, 0.866, 0.0, 0.0],
+                embedding=[0.4, 0.9165, 0.0, 0.0],
             ),
             DocumentContent(
                 document_id=doc_b.id,
@@ -547,3 +547,33 @@ def test_query_expansion_typos_manglish_and_malayalam_bridge():
         ("hours", "open", "opening", "timings"),
     ]
     assert plan_search_groups("sprts day date dec")[-1] == ("december", "dec")
+
+
+def test_dual_lane_semantic_floor_keeps_crosslingual_and_drops_noise():
+    import uuid
+
+    from app.db.models import RetrievedChunk
+    from app.services.answer import _filter_by_semantic_floor
+
+    def _hit(sem: float | None, kw: float | None, sources: tuple[str, ...]) -> RetrievedChunk:
+        return RetrievedChunk(
+            content_id=uuid.uuid4(),
+            document_id=uuid.uuid4(),
+            content="sample",
+            semantic_score=sem,
+            keyword_score=kw,
+            sources=sources,
+        )
+
+    strong_dual = _hit(0.49, 0.67, ("keyword", "semantic"))   # proper-name / ML / Manglish
+    weak_dual = _hit(0.52, 0.12, ("keyword", "semantic"))     # incidental overlap (WiFi)
+    sem_only_low = _hit(0.55, None, ("semantic",))            # no keyword agreement
+    kw_only = _hit(None, 0.80, ("keyword",))                  # missed semantic top-K
+    sem_high = _hit(0.65, None, ("semantic",))                # normal strong semantic hit
+
+    kept = _filter_by_semantic_floor(
+        [strong_dual, weak_dual, sem_only_low, kw_only, sem_high],
+        0.60,
+        embedding_failed=False,
+    )
+    assert kept == [strong_dual, sem_high]

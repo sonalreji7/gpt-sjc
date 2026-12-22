@@ -600,6 +600,11 @@ class AnswerService:
         )
 
 
+DUAL_LANE_FLOOR_MARGIN = 0.12
+DUAL_LANE_MIN_SEMANTIC = 0.48
+DUAL_LANE_MIN_KEYWORD_SCORE = 0.25
+
+
 def _filter_by_semantic_floor(
     evidence: list[RetrievedChunk],
     floor: float,
@@ -613,16 +618,32 @@ def _filter_by_semantic_floor(
     not silence the keyword lane. When the semantic lane *succeeded*,
     keyword-only hits that missed the semantic top-K cannot bypass the
     floor — preventing low-relevance lexical hits from reaching the LLM.
+
+    Hits confirmed by *both* retrieval lanes (semantic + strong keyword
+    rank) get a slightly relaxed semantic floor because proper-name,
+    Manglish, and Malayalam cross-lingual queries commonly embed in the
+    0.48–0.59 band even when they hit the exact authoritative document.
     """
     if floor <= 0:
         return evidence
-    if embedding_failed:
-        return [
-            h for h in evidence if h.semantic_score is None or h.semantic_score >= floor
-        ]
-    return [
-        h for h in evidence if h.semantic_score is not None and h.semantic_score >= floor
-    ]
+    dual_floor = max(DUAL_LANE_MIN_SEMANTIC, floor - DUAL_LANE_FLOOR_MARGIN)
+    kept: list[RetrievedChunk] = []
+    for h in evidence:
+        if h.semantic_score is None:
+            if embedding_failed:
+                kept.append(h)
+            continue
+        if h.semantic_score >= floor:
+            kept.append(h)
+            continue
+        is_dual = (
+            "keyword" in h.sources
+            and "semantic" in h.sources
+            and (h.keyword_score or 0.0) >= DUAL_LANE_MIN_KEYWORD_SCORE
+        )
+        if is_dual and h.semantic_score >= dual_floor:
+            kept.append(h)
+    return kept
 
 
 def _evidence_documents(hits: list[RetrievedChunk]) -> list[RetrievedChunk]:
