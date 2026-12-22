@@ -8,7 +8,6 @@ text stays the plain abstention message.
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
 
 import pytest
 from ingestion.embeddings.provider import FakeEmbeddingProvider
@@ -119,12 +118,10 @@ def test_rpc_success_parses_rows() -> None:
 # -- outcome taxonomy ------------------------------------------------------------
 def _seeded_repo() -> InMemoryRepository:
     repo = InMemoryRepository()
+    from app.core.config import Settings
     from app.db.models import DocumentStatus
-
     from app.services.ingestion import IngestionService
     from app.services.storage import MemoryStorage
-
-    from app.core.config import Settings
 
     settings = Settings(
         app_env="local", embedding_provider="fake", storage_backend="memory"

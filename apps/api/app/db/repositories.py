@@ -23,7 +23,7 @@ import math
 import re
 import uuid
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from app.core.config import Settings
 from app.core.exceptions import RetrievalDatabaseError
@@ -119,6 +119,15 @@ class InMemoryRepository:
 
     def get_document(self, document_id: uuid.UUID) -> Document | None:
         return self._documents.get(document_id)
+
+    def get_documents_by_ids(
+        self, document_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, Document]:
+        return {
+            doc_id: self._documents[doc_id]
+            for doc_id in document_ids
+            if doc_id in self._documents
+        }
 
     def get_document_by_hash(self, content_hash: str) -> Document | None:
         for doc in self._documents.values():
@@ -268,22 +277,47 @@ class InMemoryRepository:
         self, query: str, *, top_k: int = 10, category: str | None = None
     ) -> list[RetrievedChunk]:
         # Reuse the query planner's tokenizer (keeping Malayalam combining
-        # marks attached) and strip the FTS quoting the service layer adds,
-        # so the in-memory lane matches the same tokens the live Postgres
-        # lane would. ``\w+`` splits Malayalam at the virama.
+        # marks attached). When the query is an FTS quoted OR expression
+        # (`"ug" or "fee"`), extract the quoted terms directly so 2-letter
+        # acronyms like UG/PG are preserved while bare `or` is ignored.
         from app.services.query import tokenize
 
-        tokens = [t.lower() for t in tokenize(query) if len(t) > 2]
+        quoted = [q.strip().lower() for q in re.findall(r'"([^"]+)"', query) if q.strip()]
+        if quoted:
+            tokens = list(dict.fromkeys(quoted))
+        else:
+            tokens = list(
+                dict.fromkeys(
+                    t.lower() for t in tokenize(query) if t.lower() != "or" and len(t) >= 2
+                )
+            )
         if not tokens:
             return []
         scored: list[tuple[float, Document, DocumentContent]] = []
         for doc, chunk in self._approved_chunks(category):
-            text = f"{chunk.section_title or ''} {chunk.content}".lower()
-            hits = sum(text.count(tok) for tok in tokens)
+            text = (
+                f"{doc.title or ''} {chunk.section_path or ''} "
+                f"{chunk.section_title or ''} {chunk.content}"
+            )
+            doc_tokens = [t.lower() for t in tokenize(text)]
+            if not doc_tokens:
+                continue
+            token_set = set(doc_tokens)
+            # Count whole-token matches (and simple prefix stem tolerance for
+            # terms >= 4 chars), eliminating substring false positives like
+            # 'fee' matching 'coffee' or 'bus' matching 'business'.
+            hits = 0
+            for tok in tokens:
+                hits += doc_tokens.count(tok)
+                if len(tok) >= 4:
+                    hits += sum(
+                        1
+                        for dt in token_set
+                        if dt != tok
+                        and dt.startswith(tok)
+                        and len(dt) - len(tok) <= 3
+                    )
             if hits:
-                rc = self._to_retrieved(doc, chunk, float(hits))
-                rc.keyword_score = float(hits)
-                rc.sources = ("keyword",)
                 scored.append((float(hits), doc, chunk))
         scored.sort(key=lambda t: t[0], reverse=True)
         out: list[RetrievedChunk] = []
@@ -390,7 +424,24 @@ class SupabaseRepository:
         # maybe_single() returns None (not an empty response) when no row matches.
         if result is None or not getattr(result, "data", None):
             return None
-        return self._to_document(result.data)
+        return self._to_document(cast(dict[str, Any], result.data))
+
+    def get_documents_by_ids(
+        self, document_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, Document]:
+        if not document_ids:
+            return {}
+        result = (
+            self._client.table("documents")
+            .select("*")
+            .in_("id", [str(d) for d in document_ids])
+            .execute()
+        )
+        out: dict[uuid.UUID, Document] = {}
+        for row in result.data or []:
+            doc = self._to_document(cast(dict[str, Any], row))
+            out[doc.id] = doc
+        return out
 
     def get_document_by_hash(self, content_hash: str) -> Document | None:
         result = (
@@ -404,7 +455,7 @@ class SupabaseRepository:
         # maybe_single() returns None (not an empty response) when no row matches.
         if result is None or not getattr(result, "data", None):
             return None
-        return self._to_document(result.data)
+        return self._to_document(cast(dict[str, Any], result.data))
 
     def list_documents(
         self,
@@ -420,7 +471,7 @@ class SupabaseRepository:
         if category is not None:
             query = query.eq("category", category)
         result = query.order("ingested_at", desc=True).range(offset, offset + limit - 1).execute()
-        return [self._to_document(row) for row in (result.data or [])]
+        return [self._to_document(cast(dict[str, Any], row)) for row in (result.data or [])]
 
     def update_document(self, document: Document) -> Document:
         payload = self._from_document(document)
@@ -456,7 +507,7 @@ class SupabaseRepository:
         )
         if result is None or not getattr(result, "data", None):
             return None
-        return self._to_document(result.data)
+        return self._to_document(cast(dict[str, Any], result.data))
 
     def list_document_versions(self, document_id: uuid.UUID) -> list[Document]:
         """Full version chain containing `document_id`, oldest first."""
@@ -508,7 +559,7 @@ class SupabaseRepository:
             .order("chunk_index")
             .execute()
         )
-        return [DocumentContent(**row) for row in (result.data or [])]
+        return [DocumentContent(**cast(dict[str, Any], row)) for row in (result.data or [])]
 
     # -- retrieval (Supabase RPCs, migration 002) -------------------------
     @staticmethod
@@ -617,7 +668,7 @@ class SupabaseRepository:
             .limit(limit)
             .execute()
         )
-        return [AuditLog(**row) for row in (result.data or [])]
+        return [AuditLog(**cast(dict[str, Any], row)) for row in (result.data or [])]
 
     # -- jobs -----------------------------------------------------------------------
     def create_job(self, job: IngestionJob) -> IngestionJob:
@@ -650,21 +701,21 @@ class SupabaseRepository:
         )
         if result is None or not getattr(result, "data", None):
             return None
-        return IngestionJob(**result.data)
+        return IngestionJob(**cast(dict[str, Any], result.data))
 
     def list_jobs(self, *, status: JobStatus | None = None, limit: int = 100) -> list[IngestionJob]:
         query = self._client.table("ingestion_jobs").select("*")
         if status is not None:
             query = query.eq("status", status.value)
         result = query.order("created_at", desc=True).limit(limit).execute()
-        return [IngestionJob(**row) for row in (result.data or [])]
+        return [IngestionJob(**cast(dict[str, Any], row)) for row in (result.data or [])]
 
     # -- answer feedback -----------------------------------------------------
     def add_answer_feedback(self, feedback: AnswerFeedback) -> AnswerFeedback:
         payload = feedback.model_dump(mode="json")
         result = self._client.table("answer_feedback").insert(payload).execute()
         rows = getattr(result, "data", []) or []
-        return AnswerFeedback(**rows[0]) if rows else feedback
+        return AnswerFeedback(**cast(dict[str, Any], rows[0])) if rows else feedback
 
     def list_answer_feedback(self, *, limit: int = 100) -> list[AnswerFeedback]:
         result = (
@@ -674,7 +725,7 @@ class SupabaseRepository:
             .limit(limit)
             .execute()
         )
-        return [AnswerFeedback(**row) for row in (result.data or [])]
+        return [AnswerFeedback(**cast(dict[str, Any], row)) for row in (result.data or [])]
 
 
 def build_repository(settings: Settings) -> Repository:

@@ -17,13 +17,12 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from postgrest import SyncPostgrestClient
-
 from ingestion.staging.adapter import (
     FakeStagingAdapter,
     SupabaseStagingAdapter,
 )
 from ingestion.staging.mapping import map_chunk, map_document
+from postgrest import SyncPostgrestClient
 
 NOW = datetime(2026, 12, 13, tzinfo=UTC)
 STAGING_REF = "abcdefghijklmnopqrst"

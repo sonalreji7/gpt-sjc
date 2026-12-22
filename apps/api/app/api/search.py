@@ -18,7 +18,8 @@ from fastapi import APIRouter, Depends, Query
 from ingestion.embeddings.provider import EmbeddingProvider
 from pydantic import BaseModel
 
-from app.api.deps import get_embedding_dep, get_repository
+from app.api.deps import get_app_settings, get_embedding_dep, get_repository
+from app.core.config import Settings
 from app.db.repositories import Repository
 from app.services.retrieval import RetrievalService
 
@@ -55,8 +56,14 @@ def search(
     category: str | None = Query(default=None),
     repo: Repository = Depends(get_repository),
     embedder: EmbeddingProvider = Depends(get_embedding_dep),
+    settings: Settings = Depends(get_app_settings),
 ) -> SearchResponse:
-    service = RetrievalService(repository=repo, embedding_provider=embedder)
+    service = RetrievalService(
+        repository=repo,
+        embedding_provider=embedder,
+        cache_ttl_seconds=settings.retrieval_cache_ttl_seconds,
+        cache_max_entries=settings.retrieval_cache_max_entries,
+    )
     hits = service.search(q, top_k=top_k, category=category)
     return SearchResponse(
         query=q,

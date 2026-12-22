@@ -300,7 +300,12 @@ class IngestionService:
                     build_embedding_text(title, c.section_path, c.content)
                     for c in chunks
                 ]
-                vectors = self._embedder.embed_texts(embed_texts)
+                try:
+                    vectors = self._embedder.embed_texts(
+                        embed_texts, task_type="RETRIEVAL_DOCUMENT"  # type: ignore[call-arg]
+                    )
+                except TypeError:
+                    vectors = self._embedder.embed_texts(embed_texts)
             except Exception as exc:  # noqa: BLE001
                 raise IngestionError(
                     "Embedding provider failed; check EMBEDDING_PROVIDER / GEMINI_API_KEY."

@@ -34,10 +34,15 @@ class Settings(BaseSettings):
     # Storage
     storage_backend: StorageBackend = "memory"
 
-    # Administrator auth — interim bearer-token seam. Real Supabase Auth
-    # enforcement arrives with the admin dashboard and is hardened
-    # When unset in production, admin endpoints return 503.
+    # Administrator auth — bearer-token seam or Supabase Auth user JWT.
+    # When unset in production, admin endpoints return 503 (fail-closed).
     admin_api_token: str = ""
+    # Comma-separated email allowlist for Supabase Auth admins (recommended in
+    # production so arbitrary authenticated users cannot access admin routes).
+    admin_email_allowlist: str = ""
+    # When True, Supabase Auth users must carry app_metadata.role == "admin"
+    # (or appear in ADMIN_EMAIL_ALLOWLIST).
+    admin_require_role: bool = False
 
     # LLM provider (initial: Gemini; provider-abstracted)
     ai_provider: str = "gemini"
@@ -51,6 +56,15 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = "gemini-embedding-001"
     local_embedding_model: str = "intfloat/multilingual-e5-large"
     embedding_dim: int = 1024
+    # Gemini batchEmbedContents caps at 100 items per call; stay safely below.
+    embedding_batch_size: int = Field(default=50, ge=1, le=100)
+    # Send taskType=RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY to Gemini embeddings.
+    # Enable after re-embedding existing corpus vectors with taskType.
+    gemini_embedding_use_task_type: bool = False
+
+    # Retrieval cache (in-process TTL cache; invalidated on doc review/delete).
+    retrieval_cache_ttl_seconds: int = Field(default=120, ge=0)
+    retrieval_cache_max_entries: int = Field(default=512, ge=0)
 
     # Answer abstention: minimum best semantic (cosine)
     # similarity for evidence to reach the LLM. 0 disables the floor.
@@ -59,6 +73,7 @@ class Settings(BaseSettings):
 
     # Rate limiting: per-client token buckets on POST /api/ask and
     # POST /api/documents. Generous by default; raise for launch traffic.
+    trust_proxy_headers: bool = False
     rate_limit_ask_per_minute: float = Field(default=30.0, gt=0)
     rate_limit_ask_burst: int = Field(default=30, ge=1)
     rate_limit_upload_per_minute: float = Field(default=10.0, gt=0)
@@ -95,6 +110,12 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def admin_email_allowlist_set(self) -> frozenset[str]:
+        return frozenset(
+            e.strip().lower() for e in self.admin_email_allowlist.split(",") if e.strip()
+        )
 
 
 @lru_cache

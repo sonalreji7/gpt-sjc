@@ -1,0 +1,31 @@
+# AWS App Runner config for GPT-SJC API (backup deployment).
+# Secrets are injected via App Runner service environment variables / Secrets Manager,
+# never stored in this file.
+version: 1.0
+runtime: python312
+build:
+  commands:
+    build:
+      - pip install --no-cache-dir --upgrade pip
+      - pip install --no-cache-dir ./apps/api
+run:
+  runtime-version: 3.12
+  command: PYTHONPATH=apps/api:. uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+  network:
+    port: 8000
+    env: PORT
+  env:
+    - name: APP_ENV
+      value: "production"
+    - name: STORAGE_BACKEND
+      value: "supabase"
+    - name: AI_PROVIDER
+      value: "gemini"
+    - name: EMBEDDING_PROVIDER
+      value: "gemini"
+    - name: TRUST_PROXY_HEADERS
+      value: "true"
+    - name: MIN_SEMANTIC_SCORE
+      value: "0.60"
+    - name: RETRIEVAL_CACHE_TTL_SECONDS
+      value: "120"

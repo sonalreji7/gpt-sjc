@@ -12,10 +12,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-
 from ingestion.staging.adapter import (
-    FakeStagingAdapter,
     PRODUCTION_SENSITIVE_REF,
+    FakeStagingAdapter,
     StagingTargetError,
     assert_staging_target,
 )

@@ -40,14 +40,26 @@ _MANGLISH_TOKENS = frozenset(
         "evidunnu", "evideyundu", "eppazhum", "epozhum", "pazhaya",
         "puthiya", "valiya", "cheriya", "nalla", "nannayi", "sari",
         "shari", "theerchayayum",
+        # Common short-query Manglish words (question words & verbs)
+        "epzhaa", "epzha", "eppo", "eppoya", "evda", "evideya",
+        "thurakkum", "adaykkum", "nadakkum", "nadakku", "varumo", "kittumo",
+        "vendayo", "parayu", "parayamo", "nanni", "sugham",
+        "entha", "enth", "enganeya", "aaru", "aarudeya",
+        "evidenn", "ariyam", "ariyumo", "cheyyanam", "cheyyendathu",
     }
 )
 
 # Need at least this many distinct Manglish tokens (or one very specific
-# function word) before we switch away from English — a single borrowed
-# word in an otherwise English sentence should not flip the reply language.
+# question/function word) before we switch away from English — a single
+# borrowed word in an otherwise English sentence should not flip the reply.
 _MANGLISH_MIN_TOKENS = 2
-_MANGLISH_STRONG_TOKEN = "evideyaanu"
+_MANGLISH_STRONG_TOKENS = frozenset(
+    {
+        "evideyaanu", "enthaanu", "enthanu", "ethra", "epzhaa", "epzha",
+        "eppo", "eppoya", "thurakkum", "venadathu", "evideya", "enganeya",
+        "cheyyendathu", "namaskaram",
+    }
+)
 
 
 def _tokens(text: str) -> list[str]:
@@ -66,7 +78,7 @@ def detect_language(text: str) -> Language:
     )
     tokens = set(_tokens(ascii_text))
     hits = tokens & _MANGLISH_TOKENS
-    if _MANGLISH_STRONG_TOKEN in tokens or len(hits) >= _MANGLISH_MIN_TOKENS:
+    if (tokens & _MANGLISH_STRONG_TOKENS) or len(hits) >= _MANGLISH_MIN_TOKENS:
         return "manglish"
     return "en"
 

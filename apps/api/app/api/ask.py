@@ -28,7 +28,7 @@ from app.api.deps import get_app_settings, get_embedding_dep, get_llm_dep, get_r
 from app.core.config import Settings
 from app.db.models import AnswerFeedback, FeedbackRating
 from app.db.repositories import Repository
-from app.services.answer import AnswerService
+from app.services.answer import AnswerService, HistoryTurn
 from app.services.llm import LLMProvider
 from app.services.retrieval import RetrievalService
 
@@ -37,10 +37,16 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ask", tags=["ask"])
 
 
+class HistoryTurnIn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=600)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=20)
     category: str | None = None
+    history: list[HistoryTurnIn] = Field(default_factory=list, max_length=12)
 
 
 class CitationOut(BaseModel):
@@ -70,12 +76,18 @@ def ask(
     llm: LLMProvider = Depends(get_llm_dep),
     settings: Settings = Depends(get_app_settings),
 ) -> AskResponse:
-    retrieval = RetrievalService(repository=repo, embedding_provider=embedder)
+    retrieval = RetrievalService(
+        repository=repo,
+        embedding_provider=embedder,
+        cache_ttl_seconds=settings.retrieval_cache_ttl_seconds,
+        cache_max_entries=settings.retrieval_cache_max_entries,
+    )
     service = AnswerService(
         retrieval=retrieval, llm=llm, min_semantic_score=settings.min_semantic_score
     )
+    history = [HistoryTurn(role=t.role, content=t.content) for t in payload.history]
     result = service.ask(
-        payload.question, top_k=payload.top_k, category=payload.category
+        payload.question, top_k=payload.top_k, category=payload.category, history=history
     )
     return _to_out(result)
 
@@ -113,15 +125,21 @@ def ask_stream(
     answer text is delivered incrementally as ``data: {...}`` events
     (AskResponse JSON), ending with a ``done`` event carrying done=true.
     """
-    retrieval = RetrievalService(repository=repo, embedding_provider=embedder)
+    retrieval = RetrievalService(
+        repository=repo,
+        embedding_provider=embedder,
+        cache_ttl_seconds=settings.retrieval_cache_ttl_seconds,
+        cache_max_entries=settings.retrieval_cache_max_entries,
+    )
     service = AnswerService(
         retrieval=retrieval, llm=llm, min_semantic_score=settings.min_semantic_score
     )
+    history = [HistoryTurn(role=t.role, content=t.content) for t in payload.history]
 
     def events() -> Iterator[str]:
         last = None
         for partial in service.ask_stream(
-            payload.question, top_k=payload.top_k, category=payload.category
+            payload.question, top_k=payload.top_k, category=payload.category, history=history
         ):
             out = _to_out(partial)
             last = out

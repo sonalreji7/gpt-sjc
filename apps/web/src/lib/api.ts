@@ -18,6 +18,17 @@ export interface Citation {
 
 export type DetectedLanguage = "en" | "ml" | "manglish";
 
+export interface HistoryTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AskOptions {
+  topK?: number;
+  category?: string;
+  history?: HistoryTurn[];
+}
+
 export interface AskResponse {
   answer: string;
   citations: Citation[];
@@ -29,37 +40,67 @@ export interface AskResponse {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+// Ephemeral per-tab session token (in memory only, no cookies/PII) so
+// students sharing a single campus Wi-Fi NAT IP don't exhaust one bucket.
+let sessionToken: string | null = null;
+function getClientSession(): string {
+  if (!sessionToken) {
+    const raw =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID().replace(/-/g, "")
+        : `${Date.now()}${Math.random().toString(36).slice(2, 12)}`;
+    sessionToken = raw.slice(0, 32);
+  }
+  return sessionToken;
+}
+
+function requestBody(question: string, opts?: AskOptions): string {
+  const history = (opts?.history ?? [])
+    .slice(-6)
+    .map((h) => ({ role: h.role, content: h.content.slice(0, 600) }))
+    .filter((h) => h.content.trim().length > 0);
+  return JSON.stringify({
+    question,
+    top_k: opts?.topK ?? 5,
+    category: opts?.category ?? null,
+    history,
+  });
+}
+
+async function readErrorDetail(res: Response): Promise<string> {
+  let detail = `Request failed (${res.status})`;
+  try {
+    const body: unknown = await res.json();
+    if (
+      body !== null &&
+      typeof body === "object" &&
+      "detail" in body &&
+      typeof (body as { detail: unknown }).detail === "string"
+    ) {
+      detail = (body as { detail: string }).detail;
+    }
+  } catch {
+    // keep generic detail
+  }
+  return detail;
+}
+
 export async function askQuestion(
   question: string,
-  opts?: { topK?: number; category?: string },
+  opts?: AskOptions,
   signal?: AbortSignal,
 ): Promise<AskResponse> {
   const res = await fetch(`${API_BASE}/api/ask`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      question,
-      top_k: opts?.topK ?? 5,
-      category: opts?.category ?? null,
-    }),
+    headers: {
+      "Content-Type": "application/json",
+      "X-Client-Session": getClientSession(),
+    },
+    body: requestBody(question, opts),
     signal,
   });
   if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const body: unknown = await res.json();
-      if (
-        body !== null &&
-        typeof body === "object" &&
-        "detail" in body &&
-        typeof (body as { detail: unknown }).detail === "string"
-      ) {
-        detail = (body as { detail: string }).detail;
-      }
-    } catch {
-      // keep generic detail
-    }
-    throw new Error(detail);
+    throw new Error(await readErrorDetail(res));
   }
   return (await res.json()) as AskResponse;
 }
@@ -67,11 +108,12 @@ export async function askQuestion(
 /**
  * Streaming variant: POST /api/ask/stream (SSE). Calls onPartial with the
  * growing answer as chunks arrive, then resolves with the final response.
- * Falls back to the plain endpoint if streaming is unavailable.
+ * Falls back to the plain endpoint if streaming is unavailable, but never
+ * retries on 429 Too Many Requests (avoids double-hitting the rate limit).
  */
 export async function askQuestionStream(
   question: string,
-  opts: { topK?: number; category?: string } | undefined,
+  opts: AskOptions | undefined,
   signal: AbortSignal | undefined,
   onPartial: (partial: AskResponse) => void,
 ): Promise<AskResponse> {
@@ -82,17 +124,18 @@ export async function askQuestionStream(
       headers: {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
+        "X-Client-Session": getClientSession(),
       },
-      body: JSON.stringify({
-        question,
-        top_k: opts?.topK ?? 5,
-        category: opts?.category ?? null,
-      }),
+      body: requestBody(question, opts),
       signal,
     });
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
     return askQuestion(question, opts, signal);
+  }
+
+  if (res.status === 429) {
+    throw new Error(await readErrorDetail(res));
   }
 
   if (!res.ok || !res.body) {

@@ -52,6 +52,7 @@ def create_app() -> FastAPI:
         ask_burst=settings.rate_limit_ask_burst,
         upload_per_minute=settings.rate_limit_upload_per_minute,
         upload_burst=settings.rate_limit_upload_burst,
+        trust_proxy_headers=settings.trust_proxy_headers,
     )
 
     @app.exception_handler(AppError)

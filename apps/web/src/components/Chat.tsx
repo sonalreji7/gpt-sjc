@@ -17,7 +17,19 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { askQuestionStream, submitFeedback } from "@/lib/api";
-import type { AskResponse, Citation, FeedbackRating } from "@/lib/api";
+import type { AskResponse, Citation, FeedbackRating, HistoryTurn } from "@/lib/api";
+
+function safeHttpUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 interface Turn {
   id: number;
@@ -80,25 +92,28 @@ function CitationList({ citations }: { citations: Citation[] }) {
     <div className="sources" aria-label="Sources">
       <p className="sources-title">Sources — verify before you rely</p>
       <ol>
-        {citations.map((c) => (
-          <li key={c.index}>
-            <span className="cite-index">[{c.index}]</span>{" "}
-            <span className="cite-title">
-              {c.document_title ?? "College document"}
-            </span>
-            {c.page_number != null && (
-              <span className="cite-page"> · p.{c.page_number}</span>
-            )}
-            {c.source_url ? (
-              <>
-                {" · "}
-                <a href={c.source_url} target="_blank" rel="noreferrer">
-                  Official source
-                </a>
-              </>
-            ) : null}
-          </li>
-        ))}
+        {citations.map((c) => {
+          const safeUrl = safeHttpUrl(c.source_url);
+          return (
+            <li key={c.index}>
+              <span className="cite-index">[{c.index}]</span>{" "}
+              <span className="cite-title">
+                {c.document_title ?? "College document"}
+              </span>
+              {c.page_number != null && (
+                <span className="cite-page"> · p.{c.page_number}</span>
+              )}
+              {safeUrl ? (
+                <>
+                  {" · "}
+                  <a href={safeUrl} target="_blank" rel="noreferrer">
+                    Official source
+                  </a>
+                </>
+              ) : null}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -130,7 +145,7 @@ function AssistantBubble({
         {isStreaming && <span className="stream-caret" aria-hidden="true" />}
       </p>
       {!isStreaming && turn.citations && <CitationList citations={turn.citations} />}
-      {!isStreaming && (
+      {!isStreaming && ((turn.citations && turn.citations.length > 0) || turn.abstained) && (
         <div className="feedback" aria-label="Rate this answer">
           {sent ? (
             <p className="feedback-thanks">Thanks — feedback recorded.</p>
@@ -207,6 +222,11 @@ export default function Chat() {
   async function submit(raw: string) {
     const q = raw.trim();
     if (!q || busy) return;
+    const history: HistoryTurn[] = turns
+      .filter((t) => !t.streaming && t.text.trim().length > 0)
+      .slice(-6)
+      .map((t) => ({ role: t.role, content: t.text.slice(0, 600) }));
+
     setError(null);
     setQuestion("");
     setTurns((t) => [...t, { id: nextId++, role: "user", text: q }]);
@@ -222,7 +242,7 @@ export default function Chat() {
     abortRef.current = controller;
     let gotAny = false;
     try {
-      const res = await askQuestionStream(q, {}, controller.signal, (partial) => {
+      const res = await askQuestionStream(q, { history }, controller.signal, (partial) => {
         gotAny = true;
         setTurns((t) =>
           t.map((turn) =>
@@ -255,10 +275,14 @@ export default function Chat() {
       );
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
+        const msg = (err as Error).message || "";
+        const isRateLimit = msg.toLowerCase().includes("too many requests");
         setError(
-          gotAny
-            ? "The answer was interrupted. Please try again."
-            : "I couldn't reach the helpdesk just now. Please try again in a moment.",
+          isRateLimit
+            ? msg
+            : gotAny
+              ? "The answer was interrupted. Please try again."
+              : "I couldn't reach the helpdesk just now. Please try again in a moment.",
         );
         if (!gotAny) {
           setTurns((t) => t.filter((turn) => turn.id !== assistantId));
@@ -346,7 +370,7 @@ export default function Chat() {
           ),
         )}
 
-        {busy && (
+        {busy && !turns.some((t) => t.streaming && t.text.length > 0) && (
           <div className="bubble bubble-assistant thinking-bubble" aria-label="Thinking">
             <span className="typing-dots" aria-hidden="true">
               <span />

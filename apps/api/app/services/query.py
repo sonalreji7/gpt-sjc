@@ -41,12 +41,14 @@ import unicodedata
 
 __all__ = [
     "STOPWORDS",
+    "CHITCHAT_PATTERNS",
     "tokenize",
     "plan_terms",
     "build_fts_query",
     "term_coverage",
     "coverage_score",
     "is_safe_term",
+    "is_chitchat",
 ]
 
 # English function words + interrogatives that carry no retrieval signal.
@@ -73,9 +75,37 @@ STOPWORDS: frozenset[str] = frozenset(
     any all both each few more most other some such
     because while although though unless until
     of in on to
-    hello hi hey hey there good morning good afternoon good evening
+    hello hi hey good morning afternoon evening
+    thanks thank okay ok bye goodbye
     """.split()
 )
+
+# Short greetings / small-talk / identity phrases that should take the
+# conversational path instead of hitting document retrieval.
+CHITCHAT_PATTERNS: frozenset[str] = frozenset(
+    {
+        "hi", "hello", "hey", "hii", "helo", "namaskaram", "namaste",
+        "good morning", "good afternoon", "good evening", "good night",
+        "thanks", "thank you", "thank u", "thx", "ty", "nanni", "ok", "okay",
+        "cool", "great", "awesome", "nice", "got it", "understood",
+        "bye", "goodbye", "see you", "tata",
+        "who are you", "what are you", "what is this", "what can you do",
+        "help", "how can you help", "how are you",
+    }
+)
+
+
+def is_chitchat(message: str) -> bool:
+    """True when ``message`` is a greeting, thanks, farewell, or bot intro."""
+    tokens = [t.lower() for t in tokenize(message)]
+    if not tokens:
+        return False
+    normalized = " ".join(tokens)
+    if normalized in CHITCHAT_PATTERNS:
+        return True
+    # Only fall back to empty plan_terms for very short utterances so real
+    # multi-word questions never silently turn into small-talk.
+    return len(tokens) <= 4 and not plan_terms(message)
 
 # Cap on planned terms: keeps the OR query focused and the RPC payload small.
 MAX_TERMS = 10

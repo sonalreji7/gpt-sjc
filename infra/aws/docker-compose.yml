@@ -1,0 +1,43 @@
+# Single-VM AWS backup option (EC2 t4g.small or Lightsail) with automatic TLS via Caddy.
+# Run from repo root:
+#   docker compose -f infra/aws/docker-compose.yml --env-file apps/api/.env.production up -d --build
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../apps/api/.env.production
+    environment:
+      APP_ENV: production
+      TRUST_PROXY_HEADERS: "true"
+      RETRIEVAL_CACHE_TTL_SECONDS: "120"
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

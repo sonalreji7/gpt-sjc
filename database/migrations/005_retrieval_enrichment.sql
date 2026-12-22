@@ -6,6 +6,10 @@
 --   second round-trip. Filters unchanged: approved + current only.
 --
 -- Rollback: re-run 002 (then 003) function definitions.
+-- Postgres cannot change RETURNS TABLE columns via CREATE OR REPLACE alone,
+-- so drop the previous signatures from 002/003 first.
+drop function if exists public.match_document_contents(vector(1024), int, text);
+drop function if exists public.search_document_contents_fts(text, int, text);
 
 create or replace function public.match_document_contents(
     query_embedding vector(1024),

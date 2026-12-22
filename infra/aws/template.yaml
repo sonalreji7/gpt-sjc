@@ -1,0 +1,144 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  GPT-SJC AWS backup backend (ECR + App Runner in ap-south-1 / Mumbai).
+  Primary production remains on Vercel (web) + Render (API). This stack gives
+  a warm/auto-scaled backup API pointing at the same Supabase database.
+  No secrets are hardcoded — pass them via parameters or AWS Secrets Manager.
+
+Parameters:
+  ServiceName:
+    Type: String
+    Default: gpt-sjc-api-backup
+  ImageTag:
+    Type: String
+    Default: latest
+  SupabaseUrl:
+    Type: String
+  SupabaseAnonKey:
+    Type: String
+    NoEcho: true
+  SupabaseServiceRoleKey:
+    Type: String
+    NoEcho: true
+  GeminiApiKey:
+    Type: String
+    NoEcho: true
+  AdminApiToken:
+    Type: String
+    NoEcho: true
+  AdminEmailAllowlist:
+    Type: String
+    Default: ""
+    Description: Comma-separated admin emails allowed to access admin endpoints.
+  CorsOrigins:
+    Type: String
+    Description: Comma-separated allowed frontend origins (e.g. https://gpt-sjc.vercel.app).
+  GeminiModel:
+    Type: String
+    Default: gemini-3.5-flash-lite
+  GeminiEmbeddingModel:
+    Type: String
+    Default: gemini-embedding-001
+  MinSemanticScore:
+    Type: String
+    Default: "0.60"
+
+Resources:
+  ApiRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Ref ServiceName
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules":[{"rulePriority":1,"description":"Keep last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}
+
+  AppRunnerEcrAccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: build.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
+
+  AutoScalingConfig:
+    Type: AWS::AppRunner::AutoScalingConfiguration
+    Properties:
+      AutoScalingConfigurationName: !Sub "${ServiceName}-scaling"
+      MaxConcurrency: 40
+      MinSize: 1
+      MaxSize: 3
+
+  BackupApiService:
+    Type: AWS::AppRunner::Service
+    Properties:
+      ServiceName: !Ref ServiceName
+      AutoScalingConfigurationArn: !GetAtt AutoScalingConfig.AutoScalingConfigurationArn
+      HealthCheckConfiguration:
+        Protocol: HTTP
+        Path: /health
+        Interval: 20
+        Timeout: 5
+        HealthyThreshold: 1
+        UnhealthyThreshold: 3
+      InstanceConfiguration:
+        Cpu: "1024"
+        Memory: "2048"
+      SourceConfiguration:
+        AuthenticationConfiguration:
+          AccessRoleArn: !GetAtt AppRunnerEcrAccessRole.Arn
+        AutoDeploymentsEnabled: false
+        ImageRepository:
+          ImageRepositoryType: ECR
+          ImageIdentifier: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ApiRepository}:${ImageTag}"
+          ImageConfiguration:
+            Port: "8000"
+            RuntimeEnvironmentVariables:
+              - Name: APP_ENV
+                Value: production
+              - Name: STORAGE_BACKEND
+                Value: supabase
+              - Name: AI_PROVIDER
+                Value: gemini
+              - Name: EMBEDDING_PROVIDER
+                Value: gemini
+              - Name: GEMINI_MODEL
+                Value: !Ref GeminiModel
+              - Name: GEMINI_EMBEDDING_MODEL
+                Value: !Ref GeminiEmbeddingModel
+              - Name: MIN_SEMANTIC_SCORE
+                Value: !Ref MinSemanticScore
+              - Name: TRUST_PROXY_HEADERS
+                Value: "true"
+              - Name: ADMIN_REQUIRE_ROLE
+                Value: "true"
+              - Name: ADMIN_EMAIL_ALLOWLIST
+                Value: !Ref AdminEmailAllowlist
+              - Name: RETRIEVAL_CACHE_TTL_SECONDS
+                Value: "120"
+              - Name: CORS_ORIGINS
+                Value: !Ref CorsOrigins
+              - Name: SUPABASE_URL
+                Value: !Ref SupabaseUrl
+              - Name: SUPABASE_ANON_KEY
+                Value: !Ref SupabaseAnonKey
+              - Name: SUPABASE_SERVICE_ROLE_KEY
+                Value: !Ref SupabaseServiceRoleKey
+              - Name: GEMINI_API_KEY
+                Value: !Ref GeminiApiKey
+              - Name: ADMIN_API_TOKEN
+                Value: !Ref AdminApiToken
+
+Outputs:
+  RepositoryUri:
+    Description: ECR repository URI for pushing Docker images
+    Value: !GetAtt ApiRepository.RepositoryUri
+  ServiceUrl:
+    Description: AWS App Runner HTTPS URL for the backup API
+    Value: !Sub "https://${BackupApiService.ServiceUrl}"

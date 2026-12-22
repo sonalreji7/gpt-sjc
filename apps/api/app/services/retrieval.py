@@ -19,12 +19,14 @@ Design notes:
 from __future__ import annotations
 
 import logging
+import time
 import uuid
+from threading import Lock
 from typing import TYPE_CHECKING
 
 from ingestion.embeddings.provider import EmbeddingProvider
 
-from app.core.exceptions import RetrievalDatabaseError
+from app.core.exceptions import RetrievalDatabaseError  # noqa: F401 - re-exported contract
 from app.db.models import RetrievedChunk
 from app.services.query import (
     build_fts_query,
@@ -39,6 +41,35 @@ logger = logging.getLogger(__name__)
 
 # Reciprocal Rank Fusion constant (standard k=60).
 RRF_K = 60
+
+# Process-local TTL cache for repeated campus queries (e.g. admission dates,
+# document checklists). Bumping _CACHE_EPOCH invalidates every entry at once
+# when an admin approves, rejects, archives, or deletes a document.
+_CACHE_LOCK = Lock()
+_CACHE_EPOCH = 0
+_RETRIEVAL_CACHE: dict[
+    tuple[int, int, str, int, str | None], tuple[float, list[RetrievedChunk], bool]
+] = {}
+_CACHE_MAX_DEFAULT = 512
+
+
+def invalidate_retrieval_cache() -> None:
+    """Drop all cached retrieval results (called after corpus mutations)."""
+    global _CACHE_EPOCH
+    with _CACHE_LOCK:
+        _CACHE_EPOCH += 1
+        _RETRIEVAL_CACHE.clear()
+
+
+def _embed_query(embedder: EmbeddingProvider, query: str) -> list[float]:
+    """Call embed_texts with RETRIEVAL_QUERY when the provider supports it."""
+    try:
+        return embedder.embed_texts([query], task_type="RETRIEVAL_QUERY")[0]  # type: ignore[call-arg]
+    except TypeError:
+        return embedder.embed_texts([query])[0]
+
+
+_IMAGE_PLACEHOLDER_PREFIX = "[Image] This page's main content is presented as an image"
 
 # A candidate chunk must contain at least this fraction of the question's
 # content terms to be considered relevant. Calibrated against the live
@@ -60,6 +91,7 @@ __all__ = [
     "RRF_K",
     "MIN_KEYWORD_COVERAGE",
     "MIN_KEYWORD_TERMS",
+    "invalidate_retrieval_cache",
 ]
 
 
@@ -99,6 +131,12 @@ def _fuse(
             existing.keyword_score = chunk.keyword_score
             existing.sources = tuple(sorted(set(existing.sources) | {"keyword"}))
 
+    # Slightly down-rank non-machine-readable [Image] placeholder chunks so
+    # real text evidence wins whenever both exist.
+    for c in merged.values():
+        if c.content.lstrip().startswith(_IMAGE_PLACEHOLDER_PREFIX):
+            c.fusion_score *= 0.85
+
     results = sorted(merged.values(), key=lambda c: c.fusion_score, reverse=True)
     return results
 
@@ -109,9 +147,13 @@ class RetrievalService:
         *,
         repository: Repository,
         embedding_provider: EmbeddingProvider,
+        cache_ttl_seconds: int = 0,
+        cache_max_entries: int = _CACHE_MAX_DEFAULT,
     ) -> None:
         self._repo = repository
         self._embedder = embedding_provider
+        self._cache_ttl = max(0, cache_ttl_seconds)
+        self._cache_max = max(0, cache_max_entries)
         # Set True by search() when query embedding failed (keyword-only degrade).
         self.last_embedding_failed = False
 
@@ -122,11 +164,24 @@ class RetrievalService:
     # ``last_embedding_failed`` (never silently masquerade as zero results).
 
     def _approved_only(self, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
+        if not chunks:
+            return []
+        unique_ids = list(dict.fromkeys(c.document_id for c in chunks))
+        docs_by_id: dict[uuid.UUID, object | None] = {}
+        batch_fn = getattr(self._repo, "get_documents_by_ids", None)
+        if callable(batch_fn):
+            fetched = batch_fn(unique_ids)
+            if isinstance(fetched, dict):
+                docs_by_id = fetched
+        for doc_id in unique_ids:
+            if doc_id not in docs_by_id:
+                docs_by_id[doc_id] = self._repo.get_document(doc_id)
+
         approved: list[RetrievedChunk] = []
         for chunk in chunks:
-            doc = self._repo.get_document(chunk.document_id)
-            status = getattr(doc.status, "value", doc.status) if doc else None
-            if doc is not None and status == "approved" and doc.is_current:
+            doc = docs_by_id.get(chunk.document_id)
+            status = getattr(getattr(doc, "status", None), "value", getattr(doc, "status", None))
+            if doc is not None and status == "approved" and bool(getattr(doc, "is_current", False)):
                 approved.append(chunk)
         return approved
 
@@ -139,7 +194,7 @@ class RetrievalService:
             return []
         self.last_embedding_failed = False
         try:
-            query_vector = self._embedder.embed_texts([query])[0]
+            query_vector = _embed_query(self._embedder, query)
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "embedding_provider_failure lane=semantic_only: %s: %s",
@@ -161,7 +216,7 @@ class RetrievalService:
         if not query:
             return []
         keyword = self._keyword_search(query, top_k=top_k, category=category)
-        return keyword
+        return self._approved_only(keyword)[:top_k]
 
     def _keyword_search(
         self, query: str, *, top_k: int, category: str | None
@@ -192,7 +247,13 @@ class RetrievalService:
 
         scored: list[tuple[float, int, float, RetrievedChunk]] = []
         for chunk in candidates:
-            text = f"{chunk.section_title or ''} {chunk.content}"
+            # Include document_title and section_path because notices often
+            # carry the topic ("Admission Interview") only in the title while
+            # the chunk body describes the procedure ("bring required documents").
+            text = (
+                f"{chunk.document_title or ''} {chunk.section_path or ''} "
+                f"{chunk.section_title or ''} {chunk.content}"
+            )
             matched, coverage = term_coverage(text, terms)
             if coverage < MIN_KEYWORD_COVERAGE:
                 continue
@@ -219,6 +280,19 @@ class RetrievalService:
         if not query:
             return []
 
+        cache_key = None
+        if self._cache_ttl > 0 and self._cache_max > 0:
+            norm_q = " ".join(query.lower().split())
+            with _CACHE_LOCK:
+                cache_key = (_CACHE_EPOCH, id(self._repo), norm_q, top_k, category)
+                cached = _RETRIEVAL_CACHE.get(cache_key)
+                if cached is not None:
+                    expires_at, cached_hits, emb_failed = cached
+                    if time.monotonic() < expires_at:
+                        self.last_embedding_failed = emb_failed
+                        return [h.model_copy(deep=True) for h in cached_hits]
+                    _RETRIEVAL_CACHE.pop(cache_key, None)
+
         # Semantic lane -----------------------------------------------------
         # Embedding-provider failure degrades to keyword-only (recorded on
         # self.last_embedding_failed for the answer taxonomy). A database
@@ -227,7 +301,7 @@ class RetrievalService:
         semantic: list[RetrievedChunk] = []
         self.last_embedding_failed = False
         try:
-            query_vector = self._embedder.embed_texts([query])[0]
+            query_vector = _embed_query(self._embedder, query)
         except Exception as exc:  # noqa: BLE001 - provider failure must not break keyword lane
             logger.warning(
                 "embedding_provider_failure lane=semantic: %s: %s",
@@ -249,4 +323,18 @@ class RetrievalService:
 
         # Defence in depth: never return chunks whose parent is not
         # approved+current (repos already filter; this guards future impls).
-        return self._approved_only(fused)[:top_k]
+        results = self._approved_only(fused)[:top_k]
+
+        if cache_key is not None and not self.last_embedding_failed:
+            with _CACHE_LOCK:
+                if cache_key[0] == _CACHE_EPOCH:
+                    if len(_RETRIEVAL_CACHE) >= self._cache_max:
+                        # Evict oldest entry (dict preserves insertion order).
+                        oldest = next(iter(_RETRIEVAL_CACHE))
+                        _RETRIEVAL_CACHE.pop(oldest, None)
+                    _RETRIEVAL_CACHE[cache_key] = (
+                        time.monotonic() + self._cache_ttl,
+                        [h.model_copy(deep=True) for h in results],
+                        self.last_embedding_failed,
+                    )
+        return results

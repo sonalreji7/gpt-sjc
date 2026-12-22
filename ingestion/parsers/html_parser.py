@@ -397,7 +397,8 @@ class _SectionExtractor(HTMLParser):
         for item in items:
             if not isinstance(item, dict):
                 continue
-            graph = item.get("@graph") if isinstance(item.get("@graph"), list) else []
+            raw_graph = item.get("@graph")
+            graph = raw_graph if isinstance(raw_graph, list) else []
             nodes = [item] + [n for n in graph if isinstance(n, dict)]
             for node in nodes:
                 pub = _parse_iso(str(node.get("datePublished") or ""))

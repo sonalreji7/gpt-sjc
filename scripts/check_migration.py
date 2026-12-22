@@ -22,11 +22,16 @@ import re
 import sys
 from pathlib import Path
 
-SQL = (Path(__file__).parent.parent / "database/migrations/001_initial_schema.sql").read_text(
-    encoding="utf-8"
-)
+MIGRATIONS_DIR = Path(__file__).parent.parent / "database/migrations"
+SQL = (MIGRATIONS_DIR / "001_initial_schema.sql").read_text(encoding="utf-8")
+SQL_005 = (MIGRATIONS_DIR / "005_retrieval_enrichment.sql").read_text(encoding="utf-8")
+SQL_006 = (MIGRATIONS_DIR / "006_answer_feedback.sql").read_text(encoding="utf-8")
+SQL_007 = (MIGRATIONS_DIR / "007_search_and_indexes.sql").read_text(encoding="utf-8")
 # Normalise whitespace so alignment padding in the SQL doesn't matter.
 LOWER = " ".join(SQL.lower().split())
+LOWER_005 = " ".join(SQL_005.lower().split())
+LOWER_006 = " ".join(SQL_006.lower().split())
+LOWER_007 = " ".join(SQL_007.lower().split())
 
 CHECKS: list[tuple[str, bool]] = [
     ("pgvector extension created", "create extension if not exists vector" in LOWER),
@@ -69,6 +74,34 @@ CHECKS: list[tuple[str, bool]] = [
     ),
     ("review stamps present", "reviewed_by" in LOWER and "reviewed_at" in LOWER),
     ("content_hash column present", "content_hash text" in LOWER),
+    # Migration 005: must DROP previous RPC signatures before changing RETURNS TABLE
+    (
+        "005 drops old RPC signatures before recreate",
+        "drop function if exists public.match_document_contents" in LOWER_005
+        and "drop function if exists public.search_document_contents_fts" in LOWER_005,
+    ),
+    # Migration 006: feedback RLS enabled and no anon access
+    (
+        "006 RLS enabled on answer_feedback",
+        "alter table public.answer_feedback enable row level security" in LOWER_006,
+    ),
+    (
+        "006 no anon policies on answer_feedback",
+        "to anon" not in LOWER_006,
+    ),
+    # Migration 007: HNSW index + dual FTS + approved/current gate preserved
+    (
+        "007 HNSW vector index created",
+        "using hnsw" in LOWER_007 and "vector_cosine_ops" in LOWER_007,
+    ),
+    (
+        "007 dual FTS columns (english + simple)",
+        "search_vector_en" in LOWER_007 and "search_vector_simple" in LOWER_007,
+    ),
+    (
+        "007 RPC filters approved+current only",
+        "d.status = 'approved'" in LOWER_007 and "d.is_current = true" in LOWER_007,
+    ),
 ]
 
 
