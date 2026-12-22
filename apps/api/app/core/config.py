@@ -44,12 +44,22 @@ class Settings(BaseSettings):
     # (or appear in ADMIN_EMAIL_ALLOWLIST).
     admin_require_role: bool = False
 
-    # LLM provider (initial: Gemini; provider-abstracted)
+    # LLM provider ("gemini" | "groq" | "fake"; provider-abstracted)
     ai_provider: str = "gemini"
     gemini_api_key: str = ""
     # gemini-2.5-flash was retired for new users (404); Google recommends
     # gemini-3.5-flash-lite. Override via GEMINI_MODEL without code changes.
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Groq fast OpenAI-compatible inference (used when AI_PROVIDER=groq; falls
+    # back to Gemini automatically if GEMINI_API_KEY is also configured).
+    groq_api_key: str = ""
+    groq_model: str = "qwen/qwen3.8-27b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+
+    # Answer cache (in-process TTL cache for standalone grounded replies;
+    # invalidated automatically when retrieval cache epoch bumps).
+    answer_cache_ttl_seconds: int = Field(default=300, ge=0)
+    answer_cache_max_entries: int = Field(default=256, ge=0)
 
     # Embeddings
     embedding_provider: EmbeddingProvider = "fake"

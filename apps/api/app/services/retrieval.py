@@ -59,6 +59,11 @@ _EMBED_CACHE: dict[tuple[int, str], list[float]] = {}
 _EMBED_CACHE_MAX = 256
 
 
+def get_cache_epoch() -> int:
+    """Current corpus cache epoch (bumped on every document mutation)."""
+    return _CACHE_EPOCH
+
+
 def invalidate_retrieval_cache() -> None:
     """Drop all cached retrieval results (called after corpus mutations)."""
     global _CACHE_EPOCH
@@ -110,6 +115,7 @@ __all__ = [
     "RRF_K",
     "MIN_KEYWORD_COVERAGE",
     "MIN_KEYWORD_TERMS",
+    "get_cache_epoch",
     "invalidate_retrieval_cache",
 ]
 
@@ -185,6 +191,8 @@ class RetrievalService:
     def _approved_only(self, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
         if not chunks:
             return []
+        if getattr(self._repo, "rpc_enforces_approved", False):
+            return chunks
         unique_ids = list(dict.fromkeys(c.document_id for c in chunks))
         docs_by_id: dict[uuid.UUID, object | None] = {}
         batch_fn = getattr(self._repo, "get_documents_by_ids", None)

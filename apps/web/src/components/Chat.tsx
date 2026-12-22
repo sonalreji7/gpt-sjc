@@ -206,6 +206,7 @@ export default function Chat() {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
+  const [statusText, setStatusText] = useState("Checking approved documents…");
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -229,6 +230,7 @@ export default function Chat() {
 
     setError(null);
     setQuestion("");
+    setStatusText("Checking approved documents…");
     setTurns((t) => [...t, { id: nextId++, role: "user", text: q }]);
     setBusy(true);
 
@@ -242,23 +244,29 @@ export default function Chat() {
     abortRef.current = controller;
     let gotAny = false;
     try {
-      const res = await askQuestionStream(q, { history }, controller.signal, (partial) => {
-        gotAny = true;
-        setTurns((t) =>
-          t.map((turn) =>
-            turn.id === assistantId
-              ? {
-                  ...turn,
-                  text: partial.answer,
-                  abstained: partial.abstained,
-                  citations: partial.citations,
-                  language: partial.language,
-                  streaming: true,
-                }
-              : turn,
-          ),
-        );
-      });
+      const res = await askQuestionStream(
+        q,
+        { history },
+        controller.signal,
+        (partial) => {
+          gotAny = true;
+          setTurns((t) =>
+            t.map((turn) =>
+              turn.id === assistantId
+                ? {
+                    ...turn,
+                    text: partial.answer,
+                    abstained: partial.abstained,
+                    citations: partial.citations,
+                    language: partial.language,
+                    streaming: true,
+                  }
+                : turn,
+            ),
+          );
+        },
+        (status) => setStatusText(status),
+      );
       setTurns((t) =>
         t.map((turn) =>
           turn.id === assistantId
@@ -377,7 +385,7 @@ export default function Chat() {
               <span />
               <span />
             </span>
-            <p className="thinking">Checking approved documents…</p>
+            <p className="thinking">{statusText}</p>
           </div>
         )}
       </div>

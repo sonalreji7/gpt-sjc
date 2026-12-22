@@ -20,19 +20,107 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
+from threading import Lock
 
 from app.core.exceptions import RetrievalDatabaseError
 from app.db.models import RetrievedChunk
 from app.services.language import LANGUAGE_INSTRUCTION, detect_language
 from app.services.llm import LLMProvider
-from app.services.query import is_chitchat
-from app.services.retrieval import RetrievalService
+from app.services.query import is_chitchat, tokenize
+from app.services.retrieval import RetrievalService, get_cache_epoch
 
 logger = logging.getLogger(__name__)
+
+# Process-local TTL cache for standalone, grounded factual answers.
+# Automatically invalidated whenever retrieval's cache epoch bumps.
+_ANSWER_CACHE_LOCK = Lock()
+_ANSWER_CACHE: dict[
+    tuple[int, str, int, str | None, str], tuple[float, AnswerResult]
+] = {}
+
+# Instant (<5ms) replies for common short greetings/thanks/farewells so
+# simple remarks never block on an external LLM call.
+_FAST_CHITCHAT: dict[str, dict[str, str]] = {
+    "greeting": {
+        "en": (
+            "Hey! I'm GPT-SJC, a student-built Devagiri helpdesk. Ask me about "
+            "admissions, exams, calendar dates, library hours, or notices!"
+        ),
+        "manglish": (
+            "Hey! Njan GPT-SJC, student-built Devagiri helpdesk aanu. "
+            "Admissions, exams, holidays, library hours, notices okke chodikkam!"
+        ),
+        "ml": (
+            "ഹായ്! ഞാൻ GPT-SJC ആണ് — അഡ്മിഷൻ, പരീക്ഷകൾ, അവധി ദിവസങ്ങൾ, "
+            "ലൈബ്രറി സമയം, നോട്ടീസുകൾ എന്നിവയെക്കുറിച്ച് ചോദിക്കാം!"
+        ),
+    },
+    "thanks": {
+        "en": "You're very welcome! Ask anytime if you need anything else around campus.",
+        "manglish": "Welcome ketto! Vere enthenkilum campus details venamenkil chodicholu.",
+        "ml": "സ്വാഗതം! കോളേജുമായി ബന്ധപ്പെട്ട മറ്റെന്തെങ്കിലും വിവരങ്ങൾ വേണമെങ്കിൽ ചോദിക്കൂ.",
+    },
+    "bye": {
+        "en": "Take care! Come back anytime you need college info.",
+        "manglish": "Bye! Pinne eppo venamenkilum chodicholu.",
+        "ml": "വിട! ആവശ്യമുള്ളപ്പോൾ വീണ്ടും ചോദിക്കൂ.",
+    },
+    "ack": {
+        "en": "Got it! Let me know whenever you have another question.",
+        "manglish": "Sheri! Vere enthenkilum doubt undenkil chodicholu.",
+        "ml": "ശരി! മറ്റെന്തെങ്കിലും സംശയം ഉണ്ടെങ്കിൽ ചോദിക്കൂ.",
+    },
+    "intro": {
+        "en": (
+            "I'm GPT-SJC, an independent student-built helpdesk for St. Joseph's "
+            "College, Devagiri. I answer strictly from approved college documents "
+            "and link every source — what would you like to check?"
+        ),
+        "manglish": (
+            "Njan GPT-SJC — St. Joseph's College, Devagiri-kkulla student-built "
+            "helpdesk aanu. Approved college documents-il ninnu mathrame answer "
+            "cheyyoo. Enthu check cheyyanam?"
+        ),
+        "ml": (
+            "ഞാൻ GPT-SJC — ദേവഗിരി കോളേജിനുള്ള വിദ്യാർത്ഥികൾ നിർമ്മിച്ച "
+            "ഹെൽപ്പ്ഡെസ്ക്. അംഗീകൃത കോളേജ് രേഖകളെ മാത്രം അടിസ്ഥാനമാക്കിയാണ് "
+            "ഉത്തരം നൽകുന്നത്. എന്ത് സഹായമാണ് വേണ്ടത്?"
+        ),
+    },
+}
+
+
+def _fast_chitchat_reply(message: str, language: str) -> str | None:
+    norm = " ".join(t.lower() for t in tokenize(message))
+    if norm in {
+        "hi", "hii", "hello", "helo", "hey", "namaskaram", "namaste",
+        "good morning", "good afternoon", "good evening",
+    }:
+        bucket = "greeting"
+    elif norm in {
+        "thanks", "thank you", "thank u", "thx", "ty", "nanni",
+        "thank you so much", "thanks a lot", "thank you very much",
+        "many thanks", "thanks so much", "ok thanks", "okay thanks",
+        "ok thank you", "okay thank you",
+    }:
+        bucket = "thanks"
+    elif norm in {
+        "bye", "goodbye", "good bye", "see you", "see you soon", "see you later", "tata"
+    }:
+        bucket = "bye"
+    elif norm in {"ok", "okay", "cool", "great", "awesome", "nice", "got it", "understood"}:
+        bucket = "ack"
+    elif norm in {"who are you", "what are you", "what is this", "what can you do"}:
+        bucket = "intro"
+    else:
+        return None
+    replies = _FAST_CHITCHAT[bucket]
+    return replies.get(language, replies["en"])
 
 MAX_QUESTION_CHARS = 1000
 MAX_HISTORY_TURNS = 6
@@ -193,6 +281,8 @@ class AnswerService:
         retrieval: RetrievalService,
         llm: LLMProvider,
         min_semantic_score: float = 0.0,
+        cache_ttl_seconds: int = 0,
+        cache_max_entries: int = 256,
     ) -> None:
         self._retrieval = retrieval
         self._llm = llm
@@ -202,6 +292,63 @@ class AnswerService:
         # settings.min_semantic_score. Keyword-only hits (no semantic
         # score) are never filtered by this floor.
         self._min_semantic_score = min_semantic_score
+        self._cache_ttl = max(0, cache_ttl_seconds)
+        self._cache_max = max(0, cache_max_entries)
+
+    def _cache_key(
+        self, cleaned: str, *, top_k: int, category: str | None, language: str
+    ) -> tuple[int, str, int, str | None, str]:
+        norm_q = " ".join(cleaned.lower().split())
+        return (get_cache_epoch(), norm_q, top_k, category, language)
+
+    def _get_cached_answer(
+        self, key: tuple[int, str, int, str | None, str]
+    ) -> AnswerResult | None:
+        if self._cache_ttl <= 0 or self._cache_max <= 0:
+            return None
+        with _ANSWER_CACHE_LOCK:
+            entry = _ANSWER_CACHE.get(key)
+            if entry is None:
+                return None
+            expires_at, result = entry
+            if time.monotonic() < expires_at:
+                return AnswerResult(
+                    answer=result.answer,
+                    citations=list(result.citations),
+                    abstained=result.abstained,
+                    evidence_used=result.evidence_used,
+                    language=result.language,
+                    outcome=result.outcome,
+                )
+            _ANSWER_CACHE.pop(key, None)
+            return None
+
+    def _store_cached_answer(
+        self, key: tuple[int, str, int, str | None, str], result: AnswerResult
+    ) -> None:
+        if (
+            self._cache_ttl <= 0
+            or self._cache_max <= 0
+            or result.abstained
+            or result.outcome != Outcome.ANSWERED
+        ):
+            return
+        with _ANSWER_CACHE_LOCK:
+            if key[0] != get_cache_epoch():
+                return
+            if len(_ANSWER_CACHE) >= self._cache_max:
+                _ANSWER_CACHE.pop(next(iter(_ANSWER_CACHE)), None)
+            _ANSWER_CACHE[key] = (
+                time.monotonic() + self._cache_ttl,
+                AnswerResult(
+                    answer=result.answer,
+                    citations=list(result.citations),
+                    abstained=result.abstained,
+                    evidence_used=result.evidence_used,
+                    language=result.language,
+                    outcome=result.outcome,
+                ),
+            )
 
     def _clean_history(self, history: list[HistoryTurn] | None) -> list[HistoryTurn]:
         if not history:
@@ -276,6 +423,14 @@ class AnswerService:
 
         clean_history = self._clean_history(history)
         search_query = self._rewrite_for_retrieval(cleaned, clean_history)
+        cache_key = None
+        if not clean_history or search_query == cleaned:
+            cache_key = self._cache_key(
+                cleaned, top_k=top_k, category=category, language=language
+            )
+            cached = self._get_cached_answer(cache_key)
+            if cached is not None:
+                return cached
         outcome, hits = self._retrieve(search_query, top_k=top_k, category=category)
         if outcome is not None:
             return AnswerResult(
@@ -341,12 +496,15 @@ class AnswerService:
             )
             for i, h in enumerate(evidence)
         ]
-        return AnswerResult(
+        result = AnswerResult(
             answer=answer,
             citations=citations,
             evidence_used=len(evidence),
             language=language,
         )
+        if cache_key is not None:
+            self._store_cached_answer(cache_key, result)
+        return result
 
     def ask_stream(
         self,
@@ -378,6 +536,15 @@ class AnswerService:
 
         clean_history = self._clean_history(history)
         search_query = self._rewrite_for_retrieval(cleaned, clean_history)
+        cache_key = None
+        if not clean_history or search_query == cleaned:
+            cache_key = self._cache_key(
+                cleaned, top_k=top_k, category=category, language=language
+            )
+            cached = self._get_cached_answer(cache_key)
+            if cached is not None:
+                yield cached
+                return
         outcome, hits = self._retrieve(search_query, top_k=top_k, category=category)
         if outcome is not None:
             yield AnswerResult(
@@ -466,12 +633,15 @@ class AnswerService:
                 outcome=Outcome.INSUFFICIENT_EVIDENCE,
             )
             return
-        yield AnswerResult(
+        final_result = AnswerResult(
             answer=final,
             citations=citations,
             evidence_used=len(evidence),
             language=language,
         )
+        if cache_key is not None:
+            self._store_cached_answer(cache_key, final_result)
+        yield final_result
 
     # -- conversational path (greetings / small talk, no factual claim) -----
     @staticmethod
@@ -480,6 +650,15 @@ class AnswerService:
         return f"Student message: {question}\n\n{instruction}"
 
     def _conversational(self, question: str, *, language: str) -> AnswerResult:
+        fast = _fast_chitchat_reply(question, language)
+        if fast is not None:
+            return AnswerResult(
+                answer=fast,
+                abstained=False,
+                evidence_used=0,
+                language=language,
+                outcome=Outcome.CONVERSATIONAL,
+            )
         user = self._conversational_prompt(question, language)
         try:
             raw = self._llm.generate(system=CONVERSATIONAL_SYSTEM_PROMPT, user=user)
@@ -504,6 +683,16 @@ class AnswerService:
         )
 
     def _conversational_stream(self, question: str, *, language: str) -> Iterator[AnswerResult]:
+        fast = _fast_chitchat_reply(question, language)
+        if fast is not None:
+            yield AnswerResult(
+                answer=fast,
+                abstained=False,
+                evidence_used=0,
+                language=language,
+                outcome=Outcome.CONVERSATIONAL,
+            )
+            return
         user = self._conversational_prompt(question, language)
         stream_fn = getattr(self._llm, "stream", None)
         accumulated = ""
