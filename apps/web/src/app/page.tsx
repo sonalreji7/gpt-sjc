@@ -1,5 +1,5 @@
-import Chat from "@/components/Chat";
+import LandingExperience from "@/components/LandingExperience";
 
 export default function Home() {
-  return <Chat />;
+  return <LandingExperience />;
 }
