@@ -12,8 +12,15 @@
  * storage beyond the current tab's memory.
  */
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { FormEvent, Ref } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import type { FormEvent, ReactNode, Ref } from "react";
 
 import { askQuestionStream, submitFeedback } from "@/lib/api";
 import type { AskResponse, Citation, FeedbackRating, HistoryTurn } from "@/lib/api";
@@ -118,6 +125,168 @@ function CitationList({ citations }: { citations: Citation[] }) {
   );
 }
 
+function renderInline(text: string, keyPrefix: string): ReactNode[] {
+  // Matches **bold**, `code`, *italic*, or [n] citation markers safely as React nodes.
+  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*|\[\d+\])/g;
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let tokenIdx = 0;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    const key = `${keyPrefix}-${tokenIdx++}`;
+    if (token.startsWith("**") && token.endsWith("**")) {
+      parts.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      parts.push(
+        <code key={key} className="md-code">
+          {token.slice(1, -1)}
+        </code>,
+      );
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      parts.push(<em key={key}>{token.slice(1, -1)}</em>);
+    } else if (/^\[\d+\]$/.test(token)) {
+      parts.push(
+        <span key={key} className="md-cite">
+          {token}
+        </span>,
+      );
+    } else {
+      parts.push(token);
+    }
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
+
+function FormattedAnswer({
+  text,
+  streaming,
+}: {
+  text: string;
+  streaming: boolean;
+}) {
+  if (!text) {
+    return streaming ? <span className="stream-caret" aria-hidden="true" /> : null;
+  }
+
+  const lines = text.split("\n");
+  const blocks: ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // Unordered list (* item or - item)
+    if (/^[-*]\s+/.test(trimmed)) {
+      const items: ReactNode[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        const content = lines[i].trim().replace(/^[-*]\s+/, "");
+        const isLast = i === lines.length - 1;
+        items.push(
+          <li key={`ul-${i}`}>
+            {renderInline(content, `ul-${i}`)}
+            {streaming && isLast && (
+              <span className="stream-caret" aria-hidden="true" />
+            )}
+          </li>,
+        );
+        i++;
+      }
+      blocks.push(
+        <ul key={`ulist-${i}`} className="md-list">
+          {items}
+        </ul>,
+      );
+      continue;
+    }
+
+    // Ordered list (1. item)
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items: ReactNode[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        const content = lines[i].trim().replace(/^\d+\.\s+/, "");
+        const isLast = i === lines.length - 1;
+        items.push(
+          <li key={`ol-${i}`}>
+            {renderInline(content, `ol-${i}`)}
+            {streaming && isLast && (
+              <span className="stream-caret" aria-hidden="true" />
+            )}
+          </li>,
+        );
+        i++;
+      }
+      blocks.push(
+        <ol key={`olist-${i}`} className="md-list md-list-ordered">
+          {items}
+        </ol>,
+      );
+      continue;
+    }
+
+    // Markdown heading (#, ##, ###)
+    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (headingMatch) {
+      const isLast = i === lines.length - 1;
+      blocks.push(
+        <p key={`h-${i}`} className="md-heading">
+          {renderInline(headingMatch[2], `h-${i}`)}
+          {streaming && isLast && (
+            <span className="stream-caret" aria-hidden="true" />
+          )}
+        </p>,
+      );
+      i++;
+      continue;
+    }
+
+    // Regular paragraph (combine consecutive non-list, non-blank lines)
+    const paraLines: string[] = [];
+    const startIdx = i;
+    while (
+      i < lines.length &&
+      lines[i].trim() !== "" &&
+      !/^[-*]\s+/.test(lines[i].trim()) &&
+      !/^\d+\.\s+/.test(lines[i].trim()) &&
+      !/^#{1,3}\s+/.test(lines[i].trim())
+    ) {
+      paraLines.push(lines[i].trim());
+      i++;
+    }
+    const isLast = i === lines.length;
+    blocks.push(
+      <p key={`p-${startIdx}`} className="md-para">
+        {paraLines.map((line, li) => (
+          <Fragment key={`pl-${startIdx}-${li}`}>
+            {li > 0 && <br />}
+            {renderInline(line, `p-${startIdx}-${li}`)}
+          </Fragment>
+        ))}
+        {streaming && isLast && (
+          <span className="stream-caret" aria-hidden="true" />
+        )}
+      </p>,
+    );
+  }
+
+  return <div className="answer-md">{blocks}</div>;
+}
+
 function AssistantBubble({
   turn,
   onFeedback,
@@ -141,10 +310,7 @@ function AssistantBubble({
       {turn.abstained && (
         <p className="abstain-tag mono-meta">Insufficient verified evidence</p>
       )}
-      <p className="answer-text">
-        {revealed}
-        {isStreaming && <span className="stream-caret" aria-hidden="true" />}
-      </p>
+      <FormattedAnswer text={revealed} streaming={isStreaming} />
       {!isStreaming && turn.citations && <CitationList citations={turn.citations} />}
       {!isStreaming && ((turn.citations && turn.citations.length > 0) || turn.abstained) && (
         <div className="feedback" aria-label="Rate this answer">

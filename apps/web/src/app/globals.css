@@ -1184,6 +1184,74 @@ button {
   white-space: pre-wrap;
 }
 
+.answer-md {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  white-space: normal;
+  line-height: 1.65;
+}
+
+.answer-md strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.answer-md em {
+  font-style: italic;
+}
+
+.md-para {
+  margin: 0;
+}
+
+.md-heading {
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+  margin-top: 4px;
+}
+
+.md-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.md-list li {
+  padding-left: 2px;
+}
+
+.md-list li::marker {
+  color: var(--fg-subtle);
+}
+
+.md-list-ordered li::marker {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.md-code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-strong);
+  border: 1px solid var(--hairline);
+}
+
+.md-cite {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--accent);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
 .stream-caret {
   display: inline-block;
   width: 6px;
